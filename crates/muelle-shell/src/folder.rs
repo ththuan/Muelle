@@ -13,10 +13,11 @@ use windows::{
         },
         UI::{
             Shell::{
-                Common::COMDLG_FILTERSPEC, FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM,
-                FOS_NODEREFERENCELINKS, FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog,
-                IShellItem, SHCreateItemFromParsingName, SHFILEINFOW, SHGFI_DISPLAYNAME,
-                SHGFI_ICON, SHGFI_SMALLICON, SHGetFileInfoW, SIGDN_FILESYSPATH, StrCmpLogicalW,
+                Common::COMDLG_FILTERSPEC, FOS_ALLOWMULTISELECT, FOS_FILEMUSTEXIST,
+                FOS_FORCEFILESYSTEM, FOS_NODEREFERENCELINKS, FOS_PICKFOLDERS, FileOpenDialog,
+                IFileOpenDialog, IShellItem, SHCreateItemFromParsingName, SHFILEINFOW,
+                SHGFI_DISPLAYNAME, SHGFI_ICON, SHGFI_SMALLICON, SHGetFileInfoW, SIGDN_FILESYSPATH,
+                StrCmpLogicalW,
             },
             WindowsAndMessaging::DestroyIcon,
         },
@@ -119,7 +120,7 @@ fn shell_info(path: &str) -> (Option<String>, Option<IconImage>) {
 /// Initializes COM on the calling thread for the duration of the call.
 #[must_use]
 pub fn pick(owner: isize, initial: Option<&str>) -> Option<String> {
-    pick_with(owner, initial, Pick::Folder)
+    pick_paths(owner, initial, Pick::Folder)?.into_iter().next()
 }
 
 /// Asks for an app, a shortcut or any other file with the standard Windows
@@ -131,7 +132,25 @@ pub fn pick(owner: isize, initial: Option<&str>) -> Option<String> {
 /// Initializes COM on the calling thread for the duration of the call.
 #[must_use]
 pub fn pick_file(owner: isize, initial: Option<&str>, apps: &str, all: &str) -> Option<String> {
-    pick_with(owner, initial, Pick::File { apps, all })
+    pick_paths(owner, initial, Pick::File { apps, all })?
+        .into_iter()
+        .next()
+}
+
+/// Like [`pick_file`], but asks for any number of apps and shortcuts.
+/// Returns their paths in the order the dialog shows them; `None` if the user
+/// cancels.
+///
+/// Initializes COM on the calling thread for the duration of the call. The
+/// returned shortcut paths must be read while COM is initialized again.
+#[must_use]
+pub fn pick_files(
+    owner: isize,
+    initial: Option<&str>,
+    apps: &str,
+    all: &str,
+) -> Option<Vec<String>> {
+    pick_paths(owner, initial, Pick::Files { apps, all })
 }
 
 /// What the standard dialog asks for.
@@ -143,9 +162,14 @@ enum Pick<'a> {
         apps: &'a str,
         all: &'a str,
     },
+    /// The same file types, with multiple selection.
+    Files {
+        apps: &'a str,
+        all: &'a str,
+    },
 }
 
-fn pick_with(owner: isize, initial: Option<&str>, kind: Pick<'_>) -> Option<String> {
+fn pick_paths(owner: isize, initial: Option<&str>, kind: Pick<'_>) -> Option<Vec<String>> {
     // SAFETY: Balanced below, once every COM object is released.
     let com = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
     let picked = pick_in_apartment(owner, initial, kind);
@@ -161,7 +185,10 @@ fn pick_with(owner: isize, initial: Option<&str>, kind: Pick<'_>) -> Option<Stri
 fn start_folder(initial: &str, kind: Pick<'_>) -> Option<String> {
     match kind {
         Pick::Folder => Some(initial.to_owned()),
-        Pick::File { .. } => std::path::Path::new(initial)
+        // The multi-select dialog is told a folder to open at; the single
+        // file dialog is told the current file, so it starts beside it.
+        Pick::Files { .. } if std::path::Path::new(initial).is_dir() => Some(initial.to_owned()),
+        Pick::File { .. } | Pick::Files { .. } => std::path::Path::new(initial)
             .parent()
             .filter(|parent| parent.is_absolute())
             .map(|parent| parent.to_string_lossy().into_owned()),
@@ -172,8 +199,8 @@ fn pick_in_apartment(
     owner: isize,
     initial: Option<&str>,
     kind: Pick<'_>,
-) -> windows::core::Result<String> {
-    // SAFETY: COM calls with arguments that live for each call; the path the
+) -> windows::core::Result<Vec<String>> {
+    // SAFETY: COM calls with arguments that live for each call; every path the
     // dialog returns is freed once copied.
     unsafe {
         let dialog: IFileOpenDialog =
@@ -181,13 +208,26 @@ fn pick_in_apartment(
         let options = dialog.GetOptions()? | FOS_FORCEFILESYSTEM;
         match kind {
             Pick::Folder => dialog.SetOptions(options | FOS_PICKFOLDERS)?,
-            Pick::File { apps, all } => {
-                dialog.SetOptions(options | FOS_FILEMUSTEXIST | FOS_NODEREFERENCELINKS)?;
+            Pick::File { apps, all } | Pick::Files { apps, all } => {
+                let options = options | FOS_FILEMUSTEXIST | FOS_NODEREFERENCELINKS;
+                let options = if matches!(kind, Pick::Files { .. }) {
+                    options | FOS_ALLOWMULTISELECT
+                } else {
+                    options
+                };
+                dialog.SetOptions(options)?;
                 let (apps, all) = (HSTRING::from(apps), HSTRING::from(all));
+                // Adding several apps at once pins only what the dock can
+                // group and open by itself; one clock target may be any file.
+                let apps_spec = if matches!(kind, Pick::Files { .. }) {
+                    w!("*.exe;*.lnk")
+                } else {
+                    w!("*.exe;*.lnk;*.url;*.appref-ms")
+                };
                 let types = [
                     COMDLG_FILTERSPEC {
                         pszName: PCWSTR(apps.as_ptr()),
-                        pszSpec: w!("*.exe;*.lnk;*.url;*.appref-ms"),
+                        pszSpec: apps_spec,
                     },
                     COMDLG_FILTERSPEC {
                         pszName: PCWSTR(all.as_ptr()),
@@ -207,10 +247,27 @@ fn pick_in_apartment(
         }
         // Cancelling is an error here, and ends the pick.
         dialog.Show(Some(HWND(owner as *mut _)))?;
+        if matches!(kind, Pick::Files { .. }) {
+            let results = dialog.GetResults()?;
+            let count = results.GetCount()?;
+            let mut paths = Vec::with_capacity(count as usize);
+            for index in 0..count {
+                let raw = results
+                    .GetItemAt(index)?
+                    .GetDisplayName(SIGDN_FILESYSPATH)?;
+                let path = raw.to_string();
+                CoTaskMemFree(Some(raw.0.cast()));
+                paths.push(path.map_err(|_| windows::core::Error::from(E_FAIL))?);
+            }
+            if paths.is_empty() {
+                return Err(E_FAIL.into());
+            }
+            return Ok(paths);
+        }
         let raw = dialog.GetResult()?.GetDisplayName(SIGDN_FILESYSPATH)?;
         let path = raw.to_string();
         CoTaskMemFree(Some(raw.0.cast()));
-        path.map_err(|_| E_FAIL.into())
+        Ok(vec![path.map_err(|_| windows::core::Error::from(E_FAIL))?])
     }
 }
 

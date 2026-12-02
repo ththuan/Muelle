@@ -153,24 +153,36 @@ pub(super) fn hide_fixed_item(path: &std::path::Path, role: Role) -> Result<Conf
 
 impl App {
     /// The settings app saved a change: read it and apply what differs.
-    pub(super) fn reload_config(&mut self) -> Result<()> {
+    /// `pins` is set when Settings added apps to the Dock, the only case in
+    /// which its saved pinned list replaces the Dock's own.
+    pub(super) fn reload_config(&mut self, pins: bool) -> Result<()> {
         self.close_preview();
         self.close_group_view();
         let Ok(Some(saved)) = muelle_config::load(&muelle_config::default_path()) else {
             return Ok(());
         };
-        self.apply_saved_config(saved)
+        self.apply_saved_config(saved, pins)?;
+        if pins {
+            // Rebuild the open apps and their running state around the new
+            // pinned list without waiting for the next window event.
+            self.sync()?;
+        }
+        Ok(())
     }
 
-    pub(super) fn apply_saved_config(&mut self, saved: Config) -> Result<()> {
+    pub(super) fn apply_saved_config(&mut self, saved: Config, pins: bool) -> Result<()> {
         // Pinned and recent apps belong to the dock; the settings app only
-        // changes the rest.
-        let config = Config {
-            pinned: self.config.pinned.clone(),
-            groups: self.config.groups.clone(),
-            recent: self.config.recent.clone(),
-            taskbar_pins: self.config.taskbar_pins.clone(),
-            ..saved
+        // changes the rest, unless it just added apps itself.
+        let config = if pins {
+            saved
+        } else {
+            Config {
+                pinned: self.config.pinned.clone(),
+                groups: self.config.groups.clone(),
+                recent: self.config.recent.clone(),
+                taskbar_pins: self.config.taskbar_pins.clone(),
+                ..saved
+            }
         };
         if config == self.config {
             return Ok(());
@@ -218,6 +230,9 @@ impl App {
             && config.mascot_always_visible
             && !(self.config.mascot && self.config.mascot_always_visible);
         self.config = config;
+        if pins {
+            self.roster = roster_from(&self.config);
+        }
         if greet {
             self.greet_companion();
         }

@@ -69,6 +69,18 @@ impl App {
             .roster
             .apps()
             .iter()
+            // Open apps are only added to the Dock while the user asks for
+            // them: otherwise it holds the pinned apps, as on macOS. A
+            // minimized unpinned app stays anyway, or it could not be
+            // restored (with `show_minimized`, its thumbnail carries it).
+            .filter(|app| {
+                self.config.show_open_apps
+                    || self.roster.is_pinned(&app.id)
+                    || (!self.config.show_minimized
+                        && self.windows.iter().any(|window| {
+                            window.app_id == app.id && self.minimized.contains(&window.hwnd)
+                        }))
+            })
             .map(|app| match self.roster.group(&app.id) {
                 Some(group) => Entry {
                     members: group.apps.clone(),
@@ -80,15 +92,8 @@ impl App {
         if self.config.show_start {
             entries.insert(0, icon(START_ID, Role::Start, false));
         }
-        if self.config.show_recents && !self.roster.recent().is_empty() {
-            entries.push(separator());
-            entries.extend(
-                self.roster
-                    .recent()
-                    .iter()
-                    .map(|id| icon(id, Role::App, false)),
-            );
-        }
+        // Closed apps never come back: the Dock only holds the apps the user
+        // pinned, plus the fixed items and minimized windows below.
         entries.push(separator());
         // Unless "show minimized windows" is on, minimized windows hide in
         // their app's icon instead of getting a thumbnail here.

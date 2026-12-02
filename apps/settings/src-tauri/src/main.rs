@@ -128,6 +128,89 @@ async fn pick_folder(
     .map_err(|error| error.to_string())
 }
 
+/// Adds the apps and shortcuts the user picks to the Dock's pinned list.
+/// Several may be chosen at once; `apps` and `all` name the dialog's file
+/// types in the language Settings shows. Returns how many were added.
+#[tauri::command]
+async fn add_dock_apps(
+    window: tauri::WebviewWindow,
+    apps: String,
+    all: String,
+) -> Result<usize, String> {
+    let owner = window
+        .hwnd()
+        .map(|hwnd| hwnd.0 as isize)
+        .unwrap_or_default();
+    tauri::async_runtime::spawn_blocking(move || {
+        use windows::Win32::System::Com::{
+            COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize,
+        };
+        // Reading a shortcut needs COM. The picker initializes its own
+        // apartment and releases it before returning, so keep one open here
+        // for `keep_shortcut`.
+        // SAFETY: Balanced once the work below is done.
+        let com = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+        // Most users add apps from Start; open there so its shortcuts can be
+        // multi-selected instead of browsing program folders by hand.
+        let start_menu = [env::var_os("APPDATA"), env::var_os("ProgramData")]
+            .into_iter()
+            .flatten()
+            .map(PathBuf::from)
+            .map(|dir| dir.join("Microsoft\\Windows\\Start Menu\\Programs"))
+            .find(|dir| dir.is_dir())
+            .map(|dir| dir.to_string_lossy().into_owned());
+        let picked = (|| -> Result<usize, String> {
+            let Some(files) =
+                muelle_shell::folder::pick_files(owner, start_menu.as_deref(), &apps, &all)
+            else {
+                return Ok(0);
+            };
+            let mut ids: Vec<String> = Vec::new();
+            for file in files {
+                let id = if muelle_shell::tracker::is_shortcut(&file) {
+                    muelle_shell::pins::keep_shortcut(std::path::Path::new(&file))
+                } else if muelle_shell::tracker::is_program(&file) {
+                    Some(muelle_shell::tracker::normalize_id(&file))
+                } else {
+                    None
+                };
+                if let Some(id) = id
+                    && !ids.contains(&id)
+                {
+                    ids.push(id);
+                }
+            }
+            if ids.is_empty() {
+                return Ok(0);
+            }
+            let mut added = 0usize;
+            muelle_config::update(&muelle_config::default_path(), |saved| {
+                let mut config = saved.unwrap_or_default();
+                for id in ids {
+                    let grouped = config.groups.iter().any(|group| group.apps.contains(&id));
+                    if !config.pinned.contains(&id) && !grouped {
+                        config.pinned.push(id);
+                        added += 1;
+                    }
+                }
+                Ok(config)
+            })
+            .map_err(|error| error.to_string())?;
+            if added > 0 {
+                dock_link::notify_pins_edited();
+            }
+            Ok(added)
+        })();
+        if com.is_ok() {
+            // SAFETY: Balances the successful initialization above.
+            unsafe { CoUninitialize() };
+        }
+        picked
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 /// An app, shortcut or file for the menu bar clock to open. `apps` and `all`
 /// name the dialog's file types in the language Settings shows.
 #[tauri::command]
@@ -409,6 +492,7 @@ fn main() {
             windows_preferences,
             open_animation_settings,
             pick_folder,
+            add_dock_apps,
             pick_clock_target,
             check_update,
             install_update,

@@ -16,6 +16,9 @@ pub const DOCK_WINDOW_CLASS: PCWSTR = w!("MuelleWindow");
 pub const CONFIG_CHANGED: PCWSTR = w!("Muelle.ConfigChanged");
 /// A direct selection in Settings requests a finite preview after reloading.
 pub const PREVIEW_MASCOT: usize = 1;
+/// Settings added apps to the Dock: reload the pinned, grouped and recent apps
+/// as well as the preferences.
+pub const PINS_EDITED: usize = 2;
 /// `true` if a dock is running in this session.
 #[must_use]
 pub fn is_running() -> bool {
@@ -32,16 +35,21 @@ pub fn notify_config_changed() {
 /// Like `notify_config_changed`, with an explicit selection preview. No
 /// character or pointer crosses processes; the saved config stays authoritative.
 pub fn notify_config_changed_with_preview(preview_mascot: bool) {
+    notify(PREVIEW_MASCOT * usize::from(preview_mascot));
+}
+
+/// Settings added apps to the Dock. The dock reloads its own pinned list from
+/// the file as well, without waiting for its next start.
+pub fn notify_pins_edited() {
+    notify(PINS_EDITED);
+}
+
+fn notify(flags: usize) {
     // SAFETY: Looks up a window and posts a message without associated data.
     unsafe {
         if let Ok(dock) = FindWindowW(DOCK_WINDOW_CLASS, None) {
             let message = RegisterWindowMessageW(CONFIG_CHANGED);
-            let _ = PostMessageW(
-                Some(dock),
-                message,
-                WPARAM(if preview_mascot { PREVIEW_MASCOT } else { 0 }),
-                LPARAM(0),
-            );
+            let _ = PostMessageW(Some(dock), message, WPARAM(flags), LPARAM(0));
         }
     }
 }

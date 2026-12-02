@@ -263,7 +263,7 @@ pub fn run() -> Result<()> {
             press: None,
             drag: None,
             incoming: Vec::new(),
-            incoming_pin: None,
+            incoming_pin: Vec::new(),
             drag_over: false,
             spring: None,
             spring_opened_group: false,

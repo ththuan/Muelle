@@ -232,11 +232,11 @@ impl App {
         }
     }
 
-    /// A single app or shortcut dropped between icons is pinned there.
+    /// Apps or shortcuts dropped between icons are pinned there, in order.
     pub(super) fn pin_action(&self, state: &muelle_core::magnify::Magnified) -> DropAction {
-        let Some(id) = self.incoming_pin.clone() else {
+        if self.incoming_pin.is_empty() {
             return DropAction::Nothing;
-        };
+        }
         let explorer = explorer_id();
         let before = self
             .entries
@@ -245,12 +245,14 @@ impl App {
             .find(|(entry, rect)| {
                 matches!(entry.role, Role::App | Role::Group)
                     && entry.id.as_ref().is_some_and(|other| {
-                        *other != explorer && *other != id && self.roster.is_pinned(other)
+                        *other != explorer
+                            && !self.incoming_pin.iter().any(|id| id == other)
+                            && self.roster.is_pinned(other)
                     })
                     && rect.x + rect.width / 2.0 > self.cursor
             })
             .and_then(|(entry, _)| entry.id.clone());
-        DropAction::Pin { id, before }
+        DropAction::Pin { before }
     }
 
     pub(super) fn on_drag_enter(
@@ -259,14 +261,19 @@ impl App {
         point: POINT,
     ) -> Result<DROPEFFECT> {
         self.close_preview();
-        // What a single dropped app or shortcut would pin, worked out once:
+        // What the dropped apps or shortcuts would pin, worked out once:
         // drag-over runs on every mouse move, and reading a shortcut is a
-        // COM call and a disk read.
-        self.incoming_pin = match incoming.as_slice() {
-            [file] if tracker::is_shortcut(file) => pins::shortcut_id(std::path::Path::new(file)),
-            [file] => Some(normalize_id(file)).filter(|id| id.ends_with(".exe")),
-            _ => None,
-        };
+        // COM call and a disk read. Any number may arrive at once.
+        self.incoming_pin = incoming
+            .iter()
+            .filter_map(|file| {
+                if tracker::is_shortcut(file) {
+                    pins::shortcut_id(std::path::Path::new(file))
+                } else {
+                    Some(normalize_id(file)).filter(|id| id.ends_with(".exe"))
+                }
+            })
+            .collect();
         self.incoming = incoming;
         self.drag_over = true;
         self.on_drag_over(point)
@@ -438,21 +445,25 @@ impl App {
                 files,
                 copy,
             }),
-            DropAction::Pin { id, before } => {
+            DropAction::Pin { before } => {
                 // A dropped shortcut that is needed to open the app (it has
                 // arguments, or opens a script) is kept as Muelle's own copy,
-                // so the pin keeps working if the original is deleted.
-                let id = match files.first() {
-                    Some(file) if tracker::is_shortcut(file) => {
+                // so the pin keeps working if the original is deleted. Each
+                // file is pinned in turn, preserving the drop's order.
+                for file in &files {
+                    let id = if tracker::is_shortcut(file) {
                         pins::keep_shortcut(std::path::Path::new(file))
+                    } else if tracker::is_program(file) {
+                        Some(normalize_id(file))
+                    } else {
+                        None
+                    };
+                    if let Some(id) = id {
+                        self.roster.pin_before(&id, before.as_deref());
                     }
-                    _ => Some(id),
-                };
-                if let Some(id) = id {
-                    self.roster.pin_before(&id, before.as_deref());
-                    save_settings(&self.roster, &self.config);
-                    self.refresh()?;
                 }
+                save_settings(&self.roster, &self.config);
+                self.refresh()?;
                 None
             }
         };

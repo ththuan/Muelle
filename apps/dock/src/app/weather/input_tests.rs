@@ -172,7 +172,7 @@ fn temperature_change_repaints_cached_weather_without_restarting_requests_or_oth
     for unit in [Fahrenheit, Celsius, Fahrenheit] {
         let mut config = app.config.clone();
         config.weather_temperature_unit = unit;
-        app.apply_saved_config(config)?;
+        app.apply_saved_config(config, false)?;
         assert!(
             muelle_shell::tracker::title(card.0 as isize).contains(if unit == Fahrenheit {
                 "69°F"

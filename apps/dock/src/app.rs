@@ -527,7 +527,7 @@ enum DropAction {
     OpenWith(String),
     Recycle,
     Transfer { folder: String, copy: bool },
-    Pin { id: String, before: Option<String> },
+    Pin { before: Option<String> },
 }
 
 impl DropAction {
@@ -743,7 +743,7 @@ pub(crate) struct App {
     /// Files being dragged over the dock from another app.
     incoming: Vec<String>,
     /// What dropping `incoming` between icons would pin.
-    incoming_pin: Option<String>,
+    incoming_pin: Vec<String>,
     /// Something (files, text, an image) is being dragged over the dock.
     drag_over: bool,
     /// The entry a drag is resting on, which springs open on `SPRING_TIMER`.

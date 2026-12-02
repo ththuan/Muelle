@@ -2776,7 +2776,7 @@ impl MenuBar {
         let reading = self.monitor_reading;
         let comma = matches!(
             strings::language(),
-            Language::Es | Language::Fr | Language::Pt
+            Language::Es | Language::Fr | Language::Pt | Language::Vi
         );
         let share = |label: &str, value: Option<u8>| {
             value.map_or_else(|| format!("{label} —"), |value| format!("{label} {value}%"))
@@ -6887,6 +6887,7 @@ mod island_tests {
             Language::Ar,
             Language::Bn,
             Language::Pt,
+            Language::Vi,
             Language::Es,
         ] {
             let previous = bar.surface.Children()?.First()?.Current()?;

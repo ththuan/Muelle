@@ -137,7 +137,12 @@ pub struct Config {
     pub weather_city: Option<WeatherCity>,
     /// The dot under apps that have windows open.
     pub show_indicators: bool,
-    /// The section of recently used apps that are not pinned.
+    /// Unpinned apps appear in the Dock while they are open. Off by default:
+    /// the Dock shows the apps the user pinned, as on macOS, and an app is
+    /// added only when the user asks for it (Settings → Dock → Add apps).
+    pub show_open_apps: bool,
+    /// Retired: closed apps never return to the Dock. Kept so older files
+    /// still load and the Settings shape stays compatible; it is ignored.
     pub show_recents: bool,
     /// Icons bounce while the app they open is starting.
     pub bounce_on_open: bool,
@@ -309,6 +314,7 @@ pub enum Language {
     Ar,
     Bn,
     Pt,
+    Vi,
     /// Follow the Windows display language. Also what a language added by a
     /// newer version reads as, so the file stays valid for older versions
     /// (serde requires this fallback to be the last variant).
@@ -583,7 +589,8 @@ impl Default for Config {
             weather_location_mode: WeatherLocationMode::Auto,
             weather_city: None,
             show_indicators: true,
-            show_recents: true,
+            show_open_apps: false,
+            show_recents: false,
             bounce_on_open: true,
             mascot: true,
             mascot_character: MascotCharacter::Santa,
@@ -1197,7 +1204,8 @@ mod tests {
         fs::write(&path, r#"{"version":1,"iconSize":56}"#).ok();
         let config = load(&path).ok().flatten().unwrap_or_default();
         assert_eq!(config.icon_size, 56);
-        assert!(config.show_indicators && config.show_recents && config.bounce_on_open);
+        assert!(config.show_indicators && !config.show_recents && config.bounce_on_open);
+        assert!(!config.show_open_apps);
         assert!(config.check_updates);
         // Files from before automatic updates get them, like new installs.
         assert!(config.auto_update);
@@ -1251,11 +1259,11 @@ mod tests {
         save(&path, &Config::default()).ok();
         fs::write(
             &path,
-            r#"{"activeAppClick":"nothing","showRecents":false,"bounceOnOpen":false}"#,
+            r#"{"activeAppClick":"nothing","showRecents":false,"showOpenApps":true,"bounceOnOpen":false}"#,
         )
         .ok();
         let config = load(&path).ok().flatten().unwrap_or_default();
-        assert!(!config.show_recents && !config.bounce_on_open);
+        assert!(!config.show_recents && config.show_open_apps && !config.bounce_on_open);
     }
 
     #[test]
@@ -1271,6 +1279,7 @@ mod tests {
             ("ar", Language::Ar),
             ("bn", Language::Bn),
             ("pt", Language::Pt),
+            ("vi", Language::Vi),
         ] {
             let value = serde_json::json!({"language": code, "iconSize": 56});
             let config: Config = serde_json::from_value(value)?;

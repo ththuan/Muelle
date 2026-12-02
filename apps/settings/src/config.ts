@@ -10,7 +10,8 @@ export type Language =
   | "ar"
   | "bn"
   | "pt"
-  | "ru";
+  | "ru"
+  | "vi";
 export type IslandStyle = "notch" | "bubble";
 export type GenieSpeed = "normal" | "fast" | "faster";
 export type MascotCharacter =
@@ -91,6 +92,8 @@ export interface Config {
   /** The menu bar on every display, not only the primary one. */
   menuBarAllDisplays?: boolean;
   showIndicators: boolean;
+  /** Unpinned apps appear while open; off, the Dock shows pinned apps only. */
+  showOpenApps: boolean;
   showRecents: boolean;
   bounceOnOpen: boolean;
   mascot: boolean;
@@ -146,6 +149,9 @@ export const setAutostart = (enabled: boolean) =>
 /** The folder the user picks, or null if they cancel. */
 export const pickFolder = (current: string | null) =>
   invoke<string | null>("pick_folder", { current });
+/** Adds the picked apps or shortcuts to the Dock; resolves to how many. */
+export const addDockApps = (apps: string, all: string) =>
+  invoke<number>("add_dock_apps", { apps, all });
 /** An app or shortcut for the clock to open, or null if the user cancels. */
 export const pickClockTarget = (
   current: string | null,

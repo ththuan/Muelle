@@ -18,6 +18,7 @@ import {
   ICON_SIZE,
   DOCK_EDGE_GAP,
   MAX_MAGNIFIED_SIZE,
+  addDockApps,
   checkUpdate,
   defaultConfig,
   getAutostart,
@@ -309,6 +310,11 @@ export function App() {
       .then((folder) => folder && update({ shortcutsFolder: folder }))
       .catch((error) => setFailed(String(error)));
   };
+  const chooseDockApps = () => {
+    // The dialog itself updates the saved pins and tells the Dock.
+    addDockApps(t.clockTargetApps, t.clockTargetAllFiles)
+      .catch((error) => setFailed(String(error)));
+  };
   const chooseClockTarget = () => {
     pickClockTarget(config.menuBarClockTarget ?? null, t.clockTargetApps, t.clockTargetAllFiles)
       .then((target) => target && update({ menuBarClockTarget: target }))
@@ -598,11 +604,11 @@ export function App() {
                     onChange={(showIndicators) => update({ showIndicators })}
                   />
                 </Row>
-                <Row icon={<SettingIcon name="recents" />} label={t.showRecents} hint={t.showRecentsHint}>
+                <Row icon={<SettingIcon name="windows" />} label={t.showOpenApps} hint={t.showOpenAppsHint}>
                   <Toggle
-                    label={t.showRecents}
-                    checked={config.showRecents}
-                    onChange={(showRecents) => update({ showRecents })}
+                    label={t.showOpenApps}
+                    checked={config.showOpenApps ?? false}
+                    onChange={(showOpenApps) => update({ showOpenApps })}
                   />
                 </Row>
                 <Row icon={<SettingIcon name="jumpList" />} label={t.jumpLists} hint={t.jumpListsHint}>
@@ -626,6 +632,11 @@ export function App() {
                   <FeatureTile key="downloads" label={t.showDownloads} preview={<DockItemPreview item="downloads" />} checked={config.showDownloads ?? true} onChange={(showDownloads) => update({ showDownloads })} />
                   <FeatureTile key="trash" label={t.showTrash} preview={<DockItemPreview item="trash" />} checked={config.showTrash ?? true} onChange={(showTrash) => update({ showTrash })} />
                 </FeatureTiles>
+                <Row icon={<SettingIcon name="add" />} label={t.dockApps} hint={t.dockAppsHint}>
+                  <button type="button" className="push" onClick={chooseDockApps}>
+                    {t.dockAppsChoose}
+                  </button>
+                </Row>
               </Card>
               <Card>
                 <Row icon={<SettingIcon name="folder" />} label={t.shortcutsFolder} hint={config.shortcutsFolder ?? t.shortcutsFolderHint}>

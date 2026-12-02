@@ -824,8 +824,8 @@ pub(super) unsafe extern "system" fn wndproc(
             });
         }
         _ if CONFIG_CHANGED.get() == Some(&msg) => with_app("ajustes", |app| {
-            app.reload_config()?;
-            if w.0 == muelle_shell::dock_link::PREVIEW_MASCOT {
+            app.reload_config((w.0 & muelle_shell::dock_link::PINS_EDITED) != 0)?;
+            if (w.0 & muelle_shell::dock_link::PREVIEW_MASCOT) != 0 {
                 app.preview_mascot();
             }
             Ok(())

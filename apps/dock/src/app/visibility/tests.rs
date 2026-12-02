@@ -100,7 +100,7 @@ impl Fixture {
             press: None,
             drag: None,
             incoming: Vec::new(),
-            incoming_pin: None,
+            incoming_pin: Vec::new(),
             drag_over: false,
             spring: None,
             spring_opened_group: false,
@@ -184,7 +184,7 @@ fn native_settings_size_preview_applies_every_step_without_starting_other_servic
             icon_size: size,
             ..app.config.clone()
         };
-        app.apply_saved_config(next)?;
+        app.apply_saved_config(next, false)?;
         let stage = app
             .stage
             .as_ref()

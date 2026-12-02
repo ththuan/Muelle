@@ -58,9 +58,10 @@ en desarrollo activo.
   Claude usa la sesión de Code, con respaldo local de Desktop si se verifican
   la cuenta y la organización y la muestra no supera los 20 minutos.
   No se lee la sesión del navegador ni se descifran credenciales de Desktop.
-- App de Ajustes con cambios en vivo y efecto genio configurable. Ocho idiomas:
-  español, inglés, francés, chino simplificado, hindi, árabe, bengalí y portugués.
-  Elige uno en el desplegable o sigue automáticamente el idioma de Windows.
+- App de Ajustes con cambios en vivo y efecto genio configurable. Nueve idiomas:
+  español, inglés, francés, chino simplificado, hindi, árabe, bengalí, portugués
+  y vietnamita. Elige uno en el desplegable o sigue automáticamente el idioma de
+  Windows.
 
 El efecto genio está **activado por defecto** y se puede desactivar en Ajustes →
 Ventanas. Mientras está activo, Muelle
@@ -69,9 +70,9 @@ dibujar su animación; las devuelve al cerrarse.
 
 ## Instalar
 
-**[Descargar Muelle-Setup.exe](https://github.com/crafter-station/Muelle/releases/latest/download/Muelle-Setup.exe)**
+**[Descargar Muelle-Setup.exe](https://github.com/ththuan/Muelle/releases/latest/download/Muelle-Setup.exe)**
 (Windows 10 versión 1903 o posterior, o Windows 11; 64 bits) o elige una versión en
-[Releases](https://github.com/crafter-station/Muelle/releases).
+[Releases de este fork](https://github.com/ththuan/Muelle/releases).
 
 1. Ejecuta `Muelle-Setup.exe`. Se instala solo para tu usuario: sin permisos de
    administrador, sin asistente, en unos dos segundos.

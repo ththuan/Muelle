@@ -22,6 +22,7 @@ pub fn text(language: Language) -> &'static Text {
         Language::Hi => &HI,
         Language::Ar => &AR,
         Language::Bn => &BN,
+        Language::Vi => &VI,
         _ => &EN,
     }
 }
@@ -216,6 +217,30 @@ const BN: Text = Text {
     stale: "আগের তথ্য",
     settings: "অবস্থান ও আবহাওয়া…",
     disable: "আবহাওয়া বন্ধ করুন",
+};
+const VI: Text = Text {
+    conditions: [
+        "Trời quang",
+        "Có mây",
+        "Âm u",
+        "Sương mù",
+        "Mưa phùn",
+        "Mưa",
+        "Mưa đóng băng",
+        "Tuyết",
+        "Mưa rào",
+        "Dông",
+        "Không có dữ liệu thời tiết",
+    ],
+    title: "Thời tiết",
+    loading: "Đang tải thời tiết…",
+    location_needed: "Chọn vị trí",
+    unavailable: "Thời tiết không khả dụng",
+    current_location: "Vị trí hiện tại",
+    saved_location: "Vị trí đã lưu",
+    stale: "Dữ liệu trước đó",
+    settings: "Vị trí và thời tiết…",
+    disable: "Tắt thời tiết",
 };
 impl Text {
     pub fn condition(&self, condition: Condition) -> &'static str {

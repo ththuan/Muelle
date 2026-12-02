@@ -83,6 +83,16 @@ pub fn text(language: Language) -> Text {
             "বৃষ্টি",
             "অফলাইন",
         ],
+        Language::Vi => [
+            "Giờ tới",
+            "Ngày tới",
+            "Hôm nay",
+            "Bây giờ",
+            "Cảm giác",
+            "Gió",
+            "Mưa",
+            "Ngoại tuyến",
+        ],
         _ => [
             "Next hours",
             "Next days",
@@ -102,6 +112,7 @@ pub fn text(language: Language) -> Text {
         Language::Hi => "प्रति घंटा",
         Language::Ar => "كل ساعة",
         Language::Bn => "প্রতি ঘণ্টা",
+        Language::Vi => "Theo giờ",
         _ => "Hourly",
     };
     Text {

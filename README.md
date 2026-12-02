@@ -24,7 +24,12 @@
 - Glass-style dock with smooth, cursor-based icon magnification.
 - Choose the dock's screen edge in Settings → Dock → *Position on screen*:
   left, bottom, or right. Bottom is the default.
-- Launch, pin, reorder, and manage apps, including recent apps and open windows.
+- Launch, pin, reorder, and manage apps and open windows. The Dock holds only
+  pinned apps: opening or closing an app never adds it. *Add apps…* in
+  Settings → Dock pins several apps or shortcuts at once, drag as many shortcuts
+  as you like onto the Dock, and *Show open apps* optionally shows running apps
+  while they are open. The Dock keeps every pin on screen, shrinking its icons
+  on smaller displays instead of cutting any off.
 - Group pinned apps into a single dock icon: drop one app onto another, click
   the group to fan its apps out, and drag one out of the fan to take it back.
 - Hover over an app with multiple windows to show live, titled previews;
@@ -63,8 +68,9 @@
   organization can be verified and its saved quota is at most 20 minutes old.
   A web-only sign-in is not read.
 - Separate Settings app with live changes and a configurable Genie animation.
-  Eight languages: English, Spanish, French, Simplified Chinese, Hindi, Arabic,
-  Bengali and Portuguese. Pick a language or follow Windows automatically.
+  Nine languages: English, Spanish, French, Simplified Chinese, Hindi, Arabic,
+  Bengali, Portuguese and Vietnamese. Pick a language or follow Windows
+  automatically.
 
 The Genie effect is **on by default** and can be turned off in Settings → Windows.
 While enabled, Muelle temporarily disables Windows window transitions for
@@ -73,9 +79,14 @@ restored when Muelle exits.
 
 ## Install
 
-**[Download Muelle-Setup.exe](https://github.com/crafter-station/Muelle/releases/latest/download/Muelle-Setup.exe)**
+**[Download Muelle-Setup.exe](https://github.com/ththuan/Muelle/releases/latest/download/Muelle-Setup.exe)**
 (Windows 10 version 1903 or later, or Windows 11; 64-bit) or pick a version from
-[Releases](https://github.com/crafter-station/Muelle/releases).
+[this fork's Releases](https://github.com/ththuan/Muelle/releases).
+
+This fork adds the Vietnamese interface, keeps only pinned apps in the Dock,
+and pins several apps or shortcuts at once from Settings or by dragging them
+onto the Dock. The installer is built locally and is not code-signed: if
+SmartScreen warns, choose **More info → Run anyway**.
 
 1. Run `Muelle-Setup.exe`. It installs for your user only: no administrator
    rights, no wizard, about two seconds.
