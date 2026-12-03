@@ -1,6 +1,7 @@
-//! A calm clock and date on the desktop: a click-through card in the centre
-//! of the primary display. It sits above the wallpaper but is hidden as soon
-//! as an app window reaches it, so it never covers real work.
+//! A calm clock and date on the desktop: a click-through card in the upper
+//! third of the primary display, centred across it. It sits above the
+//! wallpaper but is hidden as soon as an app window reaches it, so it never
+//! covers real work.
 
 use chrono::Local;
 use muelle_shell::system::primary_monitor;
@@ -254,7 +255,8 @@ impl DesktopClock {
         let width = self.width as i32;
         let height = self.height as i32;
         let left = screen.left + ((screen.right - screen.left - width) / 2);
-        let top = screen.top + ((screen.bottom - screen.top - height) / 2);
+        // The card's centre sits one third of the way down the display.
+        let top = screen.top + (((screen.bottom - screen.top) / 3 - height / 2).max(0));
         let bounds = RECT {
             left,
             top,
