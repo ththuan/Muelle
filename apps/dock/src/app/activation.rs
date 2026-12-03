@@ -23,8 +23,8 @@ use windows::Win32::{
 use crate::flight::{Flight, Placement as FlightPlacement};
 
 use super::{
-    App, HIDE_TIMER, LAST_FRONT, Outside, Role, SWITCHER_APPEAR, SWITCHER_ECHO, SWITCHER_POLL_MS,
-    SWITCHER_TIMER, SwitcherFollow,
+    App, HIDE_TIMER, LAST_FRONT, LAUNCH_ALIAS_SECONDS, Outside, PendingLaunch, Role,
+    SWITCHER_APPEAR, SWITCHER_ECHO, SWITCHER_POLL_MS, SWITCHER_TIMER, SwitcherFollow,
     feedback::active_attention_window,
     preferences::{explorer_id, save_settings},
     window_id,
@@ -664,6 +664,76 @@ impl App {
         Ok(())
     }
 
+    /// Notes that the pin `id` was clicked to launch an app whose window
+    /// identity may differ (an updater or launcher starts the real program).
+    pub(super) fn note_launch(&mut self, id: String) {
+        self.pending_launch = Some(PendingLaunch {
+            pin: id,
+            started: Instant::now(),
+            foreground_before: tracker::foreground_window(),
+            known: self.windows.iter().map(|window| window.hwnd).collect(),
+        });
+    }
+
+    fn match_launched_windows(&mut self, windows: &mut [tracker::TrackedWindow]) {
+        self.app_aliases.retain(|_, pin| self.roster.is_pinned(pin));
+        self.program_aliases
+            .retain(|_, pin| self.roster.is_pinned(pin));
+        for window in windows.iter_mut() {
+            if self.roster.is_pinned(&window.program) {
+                continue;
+            }
+            if !self.roster.is_pinned(&window.app_id)
+                && let Some(pin) = self.app_aliases.get(&window.app_id)
+            {
+                window.app_id.clone_from(pin);
+                continue;
+            }
+            if !self.roster.is_pinned(&window.app_id)
+                && let Some(pin) = self.program_aliases.get(&window.program)
+            {
+                window.app_id.clone_from(pin);
+            }
+        }
+
+        let Some(pending) = self.pending_launch.take() else {
+            return;
+        };
+        if pending.started.elapsed().as_secs_f32() > LAUNCH_ALIAS_SECONDS {
+            return;
+        }
+        if windows.iter().any(|window| window.app_id == pending.pin) {
+            return;
+        }
+        let foreground = tracker::foreground_window();
+        let candidate = windows
+            .iter()
+            .find(|window| {
+                !window.program.is_empty()
+                    && window.app_id != pending.pin
+                    && !self.roster.is_pinned(&window.app_id)
+                    && !self.roster.is_pinned(&window.program)
+                    && !muelle_shell::browser_profiles::is_profile(&window.app_id)
+                    && muelle_shell::browser_profiles::browser_name(&window.program).is_none()
+                    && ((window.hwnd == foreground && foreground != pending.foreground_before)
+                        || !pending.known.contains(&window.hwnd))
+            })
+            .map(|window| (window.hwnd, window.app_id.clone(), window.program.clone()));
+        let Some((hwnd, app_id, program)) = candidate else {
+            // The app may still be starting: keep waiting until the deadline.
+            self.pending_launch = Some(pending);
+            return;
+        };
+        self.app_aliases.insert(app_id.clone(), pending.pin.clone());
+        self.program_aliases
+            .insert(program.clone(), pending.pin.clone());
+        for window in windows.iter_mut() {
+            if window.hwnd == hwnd || window.app_id == app_id || window.program == program {
+                window.app_id.clone_from(&pending.pin);
+            }
+        }
+    }
+
     pub(super) fn read_windows(&mut self) -> bool {
         let mut windows = self
             .tracker
@@ -677,6 +747,7 @@ impl App {
                 window.app_id = pin.to_owned();
             }
         }
+        self.match_launched_windows(&mut windows);
         self.windows = windows;
         let changed = muelle_shell::browser_profiles::take_changed();
         for id in &changed {

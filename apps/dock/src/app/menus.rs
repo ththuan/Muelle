@@ -236,6 +236,7 @@ impl App {
             return Ok(None);
         };
         self.start_bounce(id.clone(), None);
+        self.note_launch(id.clone());
         Ok(Some(Outside::Open(id)))
     }
 
@@ -548,6 +549,7 @@ impl App {
             CMD_OPEN => {
                 if role == Role::App {
                     self.start_bounce(id.clone(), None);
+                    self.note_launch(id.clone());
                 }
                 Some(Outside::Open(id))
             }
@@ -570,7 +572,12 @@ impl App {
                 self.refresh()?;
                 (unpinning && on_taskbar).then_some(Outside::UnpinFromTaskbar(id))
             }
-            CMD_RUN_AS_ADMIN => Some(Outside::OpenAsAdmin(id)),
+            CMD_RUN_AS_ADMIN => {
+                if role == Role::App {
+                    self.note_launch(id.clone());
+                }
+                Some(Outside::OpenAsAdmin(id))
+            }
             CMD_REVEAL => Some(Outside::Reveal(id)),
             CMD_QUIT_APP => {
                 launcher::close(&windows);

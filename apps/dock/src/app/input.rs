@@ -353,6 +353,7 @@ impl App {
         };
         if shift {
             self.start_bounce(id.clone(), None);
+            self.note_launch(id.clone());
             return Some(if ctrl {
                 Outside::OpenAsAdmin(id)
             } else {
@@ -371,6 +372,7 @@ impl App {
             None
         } else if windows.is_empty() {
             self.start_bounce(id.clone(), None);
+            self.note_launch(id.clone());
             Some(Outside::Open(id))
         } else if group_is_foreground(&windows, tracker::foreground_window()) {
             Some(Outside::Minimize(windows))

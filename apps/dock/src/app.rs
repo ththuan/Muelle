@@ -196,6 +196,8 @@ const MAX_SNAPSHOTS: usize = 4;
 const TASKBAR_TIMER: usize = 3;
 const TASKBAR_DELAY_MS: u32 = 600;
 const TASKBAR_MAX_ATTEMPTS: u8 = 50;
+/// How long a click on a pin waits for the window its launcher opens.
+const LAUNCH_ALIAS_SECONDS: f32 = 20.0;
 /// How long one attempt to hide the taskbar waits for the guard to start.
 /// Just after sign-in, antivirus can hold its launch for several seconds.
 const GUARD_READY_WAIT: std::time::Duration = std::time::Duration::from_secs(15);
@@ -554,6 +556,16 @@ struct Bounce {
     until: Option<f32>,
 }
 
+/// A pin clicked to launch an app. Launchers and updaters may open a window
+/// under another executable; the first app window that appears or comes to
+/// the front becomes that pin's running window.
+struct PendingLaunch {
+    pin: String,
+    started: Instant,
+    foreground_before: isize,
+    known: Vec<isize>,
+}
+
 /// State that determines the scene; recomposition is unnecessary if it is unchanged.
 #[derive(PartialEq)]
 struct StageKey {
@@ -707,6 +719,11 @@ pub(crate) struct App {
     roster: Roster,
     tracker: WindowTracker,
     windows: Vec<TrackedWindow>,
+    /// Unknown window identities already matched to the pin that launched
+    /// them: by window identity and by executable path.
+    app_aliases: HashMap<String, String>,
+    program_aliases: HashMap<String, String>,
+    pending_launch: Option<PendingLaunch>,
     preview_order: PreviewOrder,
     /// Where each window was last seen on screen while not maximized, for
     /// the genie of snapped windows (see `tracker::rect_before_minimize`).
