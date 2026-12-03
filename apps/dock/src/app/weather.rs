@@ -94,6 +94,14 @@ pub(super) struct State {
     drawings_dirty: Cell<bool>,
 }
 
+impl State {
+    /// The forecast already fetched for the weather card, if it is still fresh
+    /// enough to show. Never starts a request.
+    pub(super) fn cached(&self, now: Instant) -> Option<muelle_weather::Cached<'_>> {
+        self.service.cached(now)
+    }
+}
+
 pub(crate) fn signal(source: HWND, event: usize) {
     // Post rather than re-enter App from CreateWindow/SetWindowPos callbacks.
     unsafe {

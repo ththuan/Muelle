@@ -47,4 +47,6 @@ pub(super) const TEXT: Strings = Strings {
     jump_frequent: "अक्सर इस्तेमाल हुए",
     jump_recent: "हाल के",
     jump_tasks: "कार्य",
+    find_app: "&Find App…",
+    find_app_hint: "Type an app name",
 };

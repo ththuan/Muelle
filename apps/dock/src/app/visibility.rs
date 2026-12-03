@@ -71,8 +71,12 @@ pub(super) fn rects_overlap(a: RECT, b: RECT) -> bool {
 impl App {
     pub(super) fn hide_if_unused(&mut self) -> Result<()> {
         // One decision for timer, settings and overlap changes. Automatic
-        // hiding wins; intelligent hiding matters only in its absence.
-        let hidden = self.config.auto_hide || (self.config.smart_hide && self.smart_hidden);
+        // hiding wins; intelligent hiding matters only in its absence. The
+        // global hotkey can hold either state until it is pressed again.
+        let hidden = match self.manual_visible {
+            Some(visible) => !visible,
+            None => self.config.auto_hide || (self.config.smart_hide && self.smart_hidden),
+        };
         if hidden
             && (self.mascot.is_some()
                 || self.weather_holds_open()
@@ -101,6 +105,26 @@ impl App {
         self.slide.target = target;
         self.last_frame = Instant::now();
         self.place_windows()
+    }
+
+    /// The global hotkey: hold the Dock shown, or held hidden, regardless of
+    /// the configured hiding policy, until the shortcut is pressed again.
+    pub(super) fn toggle_dock_hotkey(&mut self) -> Result<()> {
+        let visible = self.slide.target == 0.0;
+        self.manual_visible = Some(!visible);
+        self.smart_hidden = false;
+        if visible {
+            self.hovering = false;
+            self.press = None;
+            self.drag = None;
+            self.close_preview();
+            self.close_group_view();
+            self.stop_mascot();
+        }
+        self.slide.target = if visible { 1.0 } else { 0.0 };
+        self.last_frame = Instant::now();
+        self.place_windows()?;
+        self.render()
     }
 
     /// The screen edge chosen in Settings.
@@ -314,6 +338,7 @@ impl App {
             .stage
             .as_ref()
             .is_none_or(|stage| stage.key.screen != screen);
+        self.manual_visible = None;
         if switched {
             self.close_preview();
             self.stop_mascot();

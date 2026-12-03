@@ -147,6 +147,28 @@ pub struct Config {
     /// A large clock and date over the desktop wallpaper, at the top centre
     /// of the primary display. It hides while a window reaches it.
     pub desktop_clock: bool,
+    /// Show the weekday before the date.
+    pub desktop_clock_weekday: bool,
+    /// 24-hour time; off shows 12-hour time with the locale's AM/PM.
+    pub desktop_clock_24_hour: bool,
+    /// Show seconds after the time.
+    pub desktop_clock_seconds: bool,
+    /// Show the current temperature and condition under the date, when the
+    /// weather feature has data.
+    pub desktop_clock_weather: bool,
+    /// Clicking the clock opens the Windows Clock and alarms app.
+    pub desktop_clock_click: bool,
+    /// Pick light or dark text from the wallpaper behind the clock instead of
+    /// the Windows theme.
+    pub desktop_clock_auto_contrast: bool,
+    /// Time font size, in logical pixels.
+    pub desktop_clock_font_size: u32,
+    /// Text opacity, in percent.
+    pub desktop_clock_opacity: u32,
+    /// Horizontal offset from the centre, in logical pixels.
+    pub desktop_clock_offset_x: i32,
+    /// Vertical offset from the default top margin, in logical pixels.
+    pub desktop_clock_offset_y: i32,
     /// Icons bounce while the app they open is starting.
     pub bounce_on_open: bool,
     /// The mascot comes out for moments worth it (an AI plan resetting or
@@ -350,6 +372,9 @@ pub enum Appearance {
 pub const ICON_SIZE_RANGE: (u32, u32) = (24, 96);
 pub const DOCK_EDGE_GAP_RANGE: (u32, u32) = (0, 32);
 pub const MAX_MAGNIFIED_SIZE: u32 = 160;
+pub const DESKTOP_CLOCK_FONT_RANGE: (u32, u32) = (32, 120);
+pub const DESKTOP_CLOCK_OPACITY_RANGE: (u32, u32) = (25, 100);
+pub const DESKTOP_CLOCK_OFFSET_RANGE: (i32, i32) = (-4000, 4000);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -517,6 +542,18 @@ impl Config {
         self.magnified_size = self
             .magnified_size
             .clamp(self.icon_size, MAX_MAGNIFIED_SIZE);
+        self.desktop_clock_font_size = self
+            .desktop_clock_font_size
+            .clamp(DESKTOP_CLOCK_FONT_RANGE.0, DESKTOP_CLOCK_FONT_RANGE.1);
+        self.desktop_clock_opacity = self
+            .desktop_clock_opacity
+            .clamp(DESKTOP_CLOCK_OPACITY_RANGE.0, DESKTOP_CLOCK_OPACITY_RANGE.1);
+        self.desktop_clock_offset_x = self
+            .desktop_clock_offset_x
+            .clamp(DESKTOP_CLOCK_OFFSET_RANGE.0, DESKTOP_CLOCK_OFFSET_RANGE.1);
+        self.desktop_clock_offset_y = self
+            .desktop_clock_offset_y
+            .clamp(DESKTOP_CLOCK_OFFSET_RANGE.0, DESKTOP_CLOCK_OFFSET_RANGE.1);
         self.shortcuts_folder = self
             .shortcuts_folder
             .map(|folder| folder.trim().to_owned())
@@ -595,6 +632,16 @@ impl Default for Config {
             show_open_apps: false,
             show_recents: false,
             desktop_clock: true,
+            desktop_clock_weekday: true,
+            desktop_clock_24_hour: true,
+            desktop_clock_seconds: false,
+            desktop_clock_weather: true,
+            desktop_clock_click: true,
+            desktop_clock_auto_contrast: true,
+            desktop_clock_font_size: 64,
+            desktop_clock_opacity: 100,
+            desktop_clock_offset_x: 0,
+            desktop_clock_offset_y: 0,
             bounce_on_open: true,
             mascot: true,
             mascot_character: MascotCharacter::Santa,

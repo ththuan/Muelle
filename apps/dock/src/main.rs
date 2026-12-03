@@ -34,6 +34,7 @@ mod overlays;
 mod recovery;
 mod scene;
 mod shell_work;
+mod spotlight;
 mod strings;
 mod thumbnails;
 mod tray;

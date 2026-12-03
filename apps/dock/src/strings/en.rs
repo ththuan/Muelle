@@ -47,4 +47,6 @@ pub(super) const TEXT: Strings = Strings {
     folder_unavailable: "Folder unavailable",
     change_folder: "&Change Folder…",
     remove_from_dock: "&Remove from Dock",
+    find_app: "&Find App…",
+    find_app_hint: "Type an app name",
 };

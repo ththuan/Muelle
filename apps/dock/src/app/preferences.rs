@@ -171,6 +171,8 @@ impl App {
     }
 
     pub(super) fn apply_saved_config(&mut self, saved: Config, pins: bool) -> Result<()> {
+        // A new preference replaces a hotkey hold with the configured policy.
+        self.manual_visible = None;
         // Pinned and recent apps belong to the dock; the settings app only
         // changes the rest, unless it just added apps itself.
         let config = if pins {

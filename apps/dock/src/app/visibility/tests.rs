@@ -73,6 +73,7 @@ impl Fixture {
             taskbar_attempts: 0,
             fullscreen: false,
             smart_hidden: false,
+            manual_visible: None,
             moving_since: None,
             roster: Roster::default(),
             tracker: WindowTracker::default(),

@@ -18,6 +18,9 @@ import {
   ICON_SIZE,
   DOCK_EDGE_GAP,
   MAX_MAGNIFIED_SIZE,
+  DESKTOP_CLOCK_FONT,
+  DESKTOP_CLOCK_OPACITY,
+  DESKTOP_CLOCK_OFFSET,
   addDockApps,
   checkUpdate,
   defaultConfig,
@@ -34,6 +37,8 @@ import {
   pickFolder,
   saveConfig,
   setAutostart,
+  backupConfigFile,
+  restoreConfigFile,
 } from "./config";
 import { Card, FeatureTile, FeatureTiles, Row, Segmented, Select, Slider, SubRow, Toggle, VisualChoices } from "./controls";
 import {
@@ -88,6 +93,8 @@ export function App() {
   const [updateState, setUpdateState] = useState<UpdateState>({ kind: "checking" });
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [projectError, setProjectError] = useState(false);
+  const [backupNotice, setBackupNotice] = useState<string | null>(null);
+  const [backupError, setBackupError] = useState<string | null>(null);
   const [wallpaper, setWallpaper] = useState<string | null>(null);
   const wallpaperRevision = useRef(0);
   /** "Later" hides the banner until Settings is opened again. */
@@ -320,6 +327,32 @@ export function App() {
       .then((target) => target && update({ menuBarClockTarget: target }))
       .catch((error) => setFailed(String(error)));
   };
+  const backup = () => {
+    setBackupError(null);
+    void flushSettings().then(async () => {
+      try {
+        const path = await backupConfigFile();
+        setBackupNotice(t.backupSaved.replace("{path}", path));
+      } catch (error) {
+        setBackupError(String(error));
+      }
+    });
+  };
+  const restore = () => {
+    setBackupError(null);
+    setBackupNotice(null);
+    void flushSettings().then(async () => {
+      try {
+        const restored = await restoreConfigFile();
+        if (restored) {
+          setConfig(restored);
+          setBackupNotice(t.restoreDone);
+        }
+      } catch (error) {
+        setBackupError(String(error));
+      }
+    });
+  };
   const ownMenuBarTheme = config.menuBarAppearance != null;
   const displays = windowsPreferences?.displays ?? [];
   const selectedDisplay = displays.find((display) => display.id.toLowerCase() === config.dockMonitor?.toLowerCase());
@@ -451,6 +484,102 @@ export function App() {
                     onChange={(desktopClock) => update({ desktopClock })}
                   />
                 </Row>
+                {config.desktopClock ?? true ? (
+                  <>
+                    <Row label={t.desktopClockFormat} hint={t.desktopClockFormatHint}>
+                      <Segmented<"24" | "12">
+                        label={t.desktopClockFormat}
+                        value={(config.desktopClock24Hour ?? true) ? "24" : "12"}
+                        options={[
+                          { value: "24", label: t.desktopClockFormat24 },
+                          { value: "12", label: t.desktopClockFormat12 },
+                        ]}
+                        onChange={(format) => update({ desktopClock24Hour: format === "24" })}
+                      />
+                    </Row>
+                    <Row label={t.desktopClockWeekday}>
+                      <Toggle
+                        label={t.desktopClockWeekday}
+                        checked={config.desktopClockWeekday ?? true}
+                        onChange={(desktopClockWeekday) => update({ desktopClockWeekday })}
+                      />
+                    </Row>
+                    <Row label={t.desktopClockSeconds}>
+                      <Toggle
+                        label={t.desktopClockSeconds}
+                        checked={config.desktopClockSeconds ?? false}
+                        onChange={(desktopClockSeconds) => update({ desktopClockSeconds })}
+                      />
+                    </Row>
+                    <Row label={t.desktopClockWeather} hint={t.desktopClockWeatherHint}>
+                      <Toggle
+                        label={t.desktopClockWeather}
+                        checked={config.desktopClockWeather ?? true}
+                        onChange={(desktopClockWeather) => update({ desktopClockWeather })}
+                      />
+                    </Row>
+                    <Row label={t.desktopClockAutoContrast} hint={t.desktopClockAutoContrastHint}>
+                      <Toggle
+                        label={t.desktopClockAutoContrast}
+                        checked={config.desktopClockAutoContrast ?? true}
+                        onChange={(desktopClockAutoContrast) => update({ desktopClockAutoContrast })}
+                      />
+                    </Row>
+                    <Row label={t.desktopClockClick} hint={t.desktopClockClickHint}>
+                      <Toggle
+                        label={t.desktopClockClick}
+                        checked={config.desktopClockClick ?? true}
+                        onChange={(desktopClockClick) => update({ desktopClockClick })}
+                      />
+                    </Row>
+                    <Row label={t.desktopClockFontSize}>
+                      <Slider
+                        label={t.desktopClockFontSize}
+                        value={config.desktopClockFontSize ?? 64}
+                        min={DESKTOP_CLOCK_FONT.min}
+                        max={DESKTOP_CLOCK_FONT.max}
+                        onChange={(desktopClockFontSize) => update({ desktopClockFontSize })}
+                      />
+                    </Row>
+                    <Row label={t.desktopClockOpacity}>
+                      <Slider
+                        label={t.desktopClockOpacity}
+                        value={config.desktopClockOpacity ?? 100}
+                        min={DESKTOP_CLOCK_OPACITY.min}
+                        max={DESKTOP_CLOCK_OPACITY.max}
+                        unit="%"
+                        onChange={(desktopClockOpacity) => update({ desktopClockOpacity })}
+                      />
+                    </Row>
+                    <Row label={t.desktopClockOffsetX} hint={t.desktopClockPositionHint}>
+                      <Slider
+                        label={t.desktopClockOffsetX}
+                        value={config.desktopClockOffsetX ?? 0}
+                        min={DESKTOP_CLOCK_OFFSET.min}
+                        max={DESKTOP_CLOCK_OFFSET.max}
+                        onChange={(desktopClockOffsetX) => update({ desktopClockOffsetX })}
+                      />
+                    </Row>
+                    <Row label={t.desktopClockOffsetY}>
+                      <Slider
+                        label={t.desktopClockOffsetY}
+                        value={config.desktopClockOffsetY ?? 0}
+                        min={DESKTOP_CLOCK_OFFSET.min}
+                        max={DESKTOP_CLOCK_OFFSET.max}
+                        onChange={(desktopClockOffsetY) => update({ desktopClockOffsetY })}
+                      />
+                    </Row>
+                    <Row label={t.desktopClockPosition} hint={t.desktopClockPositionHint}>
+                      <button
+                        type="button"
+                        className="push"
+                        onClick={() => update({ desktopClockOffsetX: 0, desktopClockOffsetY: 0 })}
+                      >
+                        {t.desktopClockResetPosition}
+                      </button>
+                    </Row>
+                  </>
+                ) : null}
                 <Row icon={<SettingIcon name="menu" />} label={t.menuBarThemeSame} hint={t.menuBarThemeSameHint}>
                   <Toggle
                     label={t.menuBarThemeSame}
@@ -787,6 +916,14 @@ export function App() {
                   />
                 </Row>
               </Card>
+              <Card title={t.shortcuts}>
+                <Row label={t.shortcutDock} hint={t.shortcutDockHint}>
+                  <kbd>Ctrl + Alt + D</kbd>
+                </Row>
+                <Row label={t.shortcutSearch} hint={t.shortcutSearchHint}>
+                  <kbd>Ctrl + Alt + Space</kbd>
+                </Row>
+              </Card>
               <Card title={t.updates}>
                 <Row icon={<SettingIcon name="updates" />} label={t.checkUpdates} hint={t.checkUpdatesHint}>
                   <Toggle
@@ -818,6 +955,20 @@ export function App() {
                     </button>
                   )}
                 </Row>
+              </Card>
+              <Card title={t.backup}>
+                <Row icon={<SettingIcon name="updates" />} label={t.backupConfig} hint={t.backupConfigHint}>
+                  <button type="button" className="push" onClick={backup}>
+                    {t.backupButton}
+                  </button>
+                </Row>
+                <Row icon={<SettingIcon name="reset" />} label={t.restoreConfig} hint={t.restoreConfigHint}>
+                  <button type="button" className="push" onClick={restore}>
+                    {t.restoreButton}
+                  </button>
+                </Row>
+                {backupNotice ? <p className="card-note row-hint" role="status">{backupNotice}</p> : null}
+                {backupError ? <p className="card-note row-hint" role="alert">{backupError}</p> : null}
               </Card>
               <Card>
                 <Row icon={<SettingIcon name="reset" />} label={t.reset} hint={confirmingReset ? t.resetConfirmHint : t.resetHint}>

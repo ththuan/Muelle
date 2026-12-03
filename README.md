@@ -49,8 +49,15 @@
 - Appearance: follow Windows, or pick Light, Dark, Frosted glass, Clear or
   Aurora; plus an offline wallpaper gallery.
 - Desktop clock: transparent time and date text near the top of the wallpaper,
-  with a soft shadow and no card, hidden while a window reaches it. Turn it off
-  in Settings → Appearance.
+  with a soft shadow and no card, hidden while a window reaches it. Show the
+  weekday, seconds and weather, pick 12/24-hour time, size and opacity, or click
+  and drag the text to open the Clock or move it. It stays on the primary
+  display; Settings → Appearance has every option and a position reset.
+- Quick app search with **Ctrl+Alt+Space**: type part of a Start Menu or pinned
+  app's name and press Enter; the Dock's context menu has the same command.
+- **Ctrl+Alt+D** holds the Dock shown or hidden until pressed again.
+- Back up and restore the whole configuration (pins included) from
+  Settings → System; backups are JSON files under Documents.
 - An optional system monitor in the menu bar: CPU, memory and network speed.
 - A pixel-art mascot for moments worth it: AI plans, the battery, the network,
   the recycle bin and a daily hello. Santa is the default; Claude's crab, a cat,

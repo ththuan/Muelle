@@ -153,6 +153,13 @@ pub fn pick_files(
     pick_paths(owner, initial, Pick::Files { apps, all })
 }
 
+/// Asks for a Muelle configuration JSON file to restore, with the standard
+/// Windows dialog. `None` if the user cancels.
+#[must_use]
+pub fn pick_config(owner: isize, initial: Option<&str>) -> Option<String> {
+    pick_paths(owner, initial, Pick::Config)?.into_iter().next()
+}
+
 /// What the standard dialog asks for.
 #[derive(Clone, Copy)]
 enum Pick<'a> {
@@ -167,6 +174,8 @@ enum Pick<'a> {
         apps: &'a str,
         all: &'a str,
     },
+    /// A Muelle configuration backup.
+    Config,
 }
 
 fn pick_paths(owner: isize, initial: Option<&str>, kind: Pick<'_>) -> Option<Vec<String>> {
@@ -188,7 +197,7 @@ fn start_folder(initial: &str, kind: Pick<'_>) -> Option<String> {
         // The multi-select dialog is told a folder to open at; the single
         // file dialog is told the current file, so it starts beside it.
         Pick::Files { .. } if std::path::Path::new(initial).is_dir() => Some(initial.to_owned()),
-        Pick::File { .. } | Pick::Files { .. } => std::path::Path::new(initial)
+        Pick::File { .. } | Pick::Files { .. } | Pick::Config => std::path::Path::new(initial)
             .parent()
             .filter(|parent| parent.is_absolute())
             .map(|parent| parent.to_string_lossy().into_owned()),
@@ -231,6 +240,20 @@ fn pick_in_apartment(
                     },
                     COMDLG_FILTERSPEC {
                         pszName: PCWSTR(all.as_ptr()),
+                        pszSpec: w!("*.*"),
+                    },
+                ];
+                dialog.SetFileTypes(&types)?;
+            }
+            Pick::Config => {
+                dialog.SetOptions(options | FOS_FILEMUSTEXIST | FOS_NODEREFERENCELINKS)?;
+                let types = [
+                    COMDLG_FILTERSPEC {
+                        pszName: w!("Muelle configuration (*.json)"),
+                        pszSpec: w!("*.json"),
+                    },
+                    COMDLG_FILTERSPEC {
+                        pszName: w!("All files (*.*)"),
                         pszSpec: w!("*.*"),
                     },
                 ];

@@ -29,7 +29,10 @@ use windows::{
         },
         UI::{
             Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent},
-            Input::KeyboardAndMouse::{GetAsyncKeyState, VK_MENU, VK_TAB},
+            Input::KeyboardAndMouse::{
+                GetAsyncKeyState, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, RegisterHotKey, VK_D,
+                VK_MENU, VK_SPACE, VK_TAB,
+            },
             WindowsAndMessaging::{
                 CreateWindowExW, DispatchMessageW, EVENT_OBJECT_CLOAKED,
                 EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_UNCLOAKED, EVENT_SYSTEM_FOREGROUND,
@@ -85,6 +88,21 @@ pub(super) unsafe extern "system" fn on_console_ctrl(event: u32) -> BOOL {
 
 pub(super) fn main_window() -> HWND {
     HWND(MAIN_WINDOW.load(Ordering::Relaxed) as *mut _)
+}
+
+/// Ctrl+Alt+D holds the Dock shown or hidden; Ctrl+Alt+Space opens quick app
+/// search. A shortcut another program already owns simply does nothing.
+fn register_hotkeys(input: HWND) {
+    let modifiers = MOD_CONTROL | MOD_ALT | MOD_NOREPEAT;
+    for (id, key) in [
+        (super::HOTKEY_DOCK, VK_D),
+        (super::HOTKEY_SPOTLIGHT, VK_SPACE),
+    ] {
+        // SAFETY: Our own input window receives WM_HOTKEY while it exists.
+        if let Err(error) = unsafe { RegisterHotKey(Some(input), id, modifiers, key.0 as u32) } {
+            muelle_shell::log::line(&format!("atajo global {id}: {error}"));
+        }
+    }
 }
 
 /// `true` if the dock already lists the window `hwnd`.
@@ -188,6 +206,7 @@ pub fn run() -> Result<()> {
         };
         let visual = create(WS_EX_LAYERED | WS_EX_TRANSPARENT)?;
         let input = create(WINDOW_EX_STYLE::default())?;
+        register_hotkeys(input);
 
         // Without this, the system backdrop brush appears black. Windows 10
         // does not know the attribute; the dock then draws solid glass
@@ -230,6 +249,7 @@ pub fn run() -> Result<()> {
             input,
             gfx,
             target,
+            manual_visible: None,
             appbar: AppBar::register(visual, APPBAR_CALLBACK),
             taskbar_worker: None,
             taskbar_retry: false,

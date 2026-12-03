@@ -17,9 +17,9 @@ use crate::{
 use super::{
     App, CMD_CLOSE_WINDOW, CMD_EMPTY_BIN, CMD_END_TASK, CMD_FORGET_RECENT, CMD_HIDE_FIXED,
     CMD_JUMP, CMD_OPEN, CMD_QUIT_APP, CMD_QUIT_DOCK, CMD_REMOVE_FOLDER, CMD_REVEAL,
-    CMD_RUN_AS_ADMIN, CMD_SETTINGS, CMD_SHOW_DESKTOP, CMD_TASK_MANAGER, CMD_TASKBAR_SETTINGS,
-    CMD_TOGGLE_HIDING, CMD_TOGGLE_PIN, CMD_UNGROUP, CMD_WINDOW, MAIN_WINDOW, MENU_TITLE_CHARS,
-    MENU_WINDOWS, MenuRequest, MenuTarget, Outside, Role, Stage,
+    CMD_RUN_AS_ADMIN, CMD_SETTINGS, CMD_SHOW_DESKTOP, CMD_SPOTLIGHT, CMD_TASK_MANAGER,
+    CMD_TASKBAR_SETTINGS, CMD_TOGGLE_HIDING, CMD_TOGGLE_PIN, CMD_UNGROUP, CMD_WINDOW, MAIN_WINDOW,
+    MENU_TITLE_CHARS, MENU_WINDOWS, MenuRequest, MenuTarget, Outside, Role, Stage,
     events::menu_bar_refresh,
     lifecycle::{main_window, request_quit},
     preferences::{
@@ -58,6 +58,10 @@ pub(super) fn run_outside(outside: Outside) {
         Outside::QuitDock => request_quit(),
         Outside::OpenAsAdmin(id) => submit(ShellAction::OpenAsAdmin { id }),
         Outside::ShowDesktop => launcher::show_desktop(),
+        Outside::Spotlight => with_app("búsqueda rápida", |app| {
+            crate::spotlight::show(&app.config.pinned);
+            Ok(())
+        }),
         Outside::UnpinFromTaskbar(id) => submit(ShellAction::Unpin { id }),
         Outside::OpenJump { target, program } => submit(ShellAction::OpenJump { target, program }),
         Outside::OpenSettings => {
@@ -302,6 +306,7 @@ impl App {
                 let items = vec![
                     MenuItem::action(CMD_TOGGLE_HIDING, hiding),
                     MenuItem::action(CMD_SHOW_DESKTOP, text().show_desktop),
+                    MenuItem::action(CMD_SPOTLIGHT, text().find_app),
                     MenuItem::Separator,
                     MenuItem::action(CMD_TASK_MANAGER, text().task_manager),
                     MenuItem::action(CMD_TASKBAR_SETTINGS, text().taskbar_settings),
@@ -495,6 +500,7 @@ impl App {
                 CMD_QUIT_DOCK => Ok(Some(Outside::QuitDock)),
                 CMD_TOGGLE_HIDING => self.toggle_hiding().map(|()| None),
                 CMD_SHOW_DESKTOP => Ok(Some(Outside::ShowDesktop)),
+                CMD_SPOTLIGHT => Ok(Some(Outside::Spotlight)),
                 CMD_TASK_MANAGER => Ok(Some(Outside::Open("taskmgr.exe".into()))),
                 CMD_TASKBAR_SETTINGS => Ok(Some(Outside::Open("ms-settings:taskbar".into()))),
                 CMD_SETTINGS => Ok(Some(Outside::OpenSettings)),

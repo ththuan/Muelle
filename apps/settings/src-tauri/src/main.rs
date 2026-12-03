@@ -13,7 +13,13 @@ mod weather;
 mod weather_cities;
 mod weather_locality;
 
-use std::{env, io, path::PathBuf, process::Command, sync::Mutex, time::Duration};
+use std::{
+    env, fs, io,
+    path::PathBuf,
+    process::Command,
+    sync::Mutex,
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
 
 use muelle_config::Config;
 use muelle_shell::{autostart, dock_link, launcher};
@@ -206,6 +212,62 @@ async fn add_dock_apps(
             unsafe { CoUninitialize() };
         }
         picked
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+/// Writes a copy of the current configuration under the user's Documents
+/// folder and returns its path. The file holds pins and preferences only.
+#[tauri::command]
+async fn backup_config() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let source = muelle_config::default_path();
+        let text = fs::read_to_string(&source)
+            .map_err(|error| format!("No configuration to back up: {error}"))?;
+        let documents = env::var_os("USERPROFILE")
+            .map(PathBuf::from)
+            .map(|home| home.join("Documents"))
+            .filter(|folder| folder.is_dir())
+            .or_else(|| env::var_os("APPDATA").map(PathBuf::from))
+            .ok_or("The Documents folder is unavailable")?
+            .join("Muelle Backups");
+        fs::create_dir_all(&documents).map_err(|error| error.to_string())?;
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_err(|error| error.to_string())?
+            .as_secs();
+        let target = documents.join(format!("Muelle-config-{stamp}.json"));
+        fs::write(&target, text).map_err(|error| error.to_string())?;
+        Ok(target.to_string_lossy().into_owned())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+/// Replaces the configuration with the JSON file the user picks. Returns the
+/// restored configuration, or `None` if the dialog was cancelled.
+#[tauri::command]
+async fn restore_config(window: tauri::WebviewWindow) -> Result<Option<Config>, String> {
+    let owner = window
+        .hwnd()
+        .map(|hwnd| hwnd.0 as isize)
+        .unwrap_or_default();
+    tauri::async_runtime::spawn_blocking(move || -> Result<Option<Config>, String> {
+        let current = muelle_config::default_path();
+        let Some(file) =
+            muelle_shell::folder::pick_config(owner, Some(current.to_string_lossy().as_ref()))
+        else {
+            return Ok(None);
+        };
+        let text = fs::read_to_string(&file).map_err(|error| error.to_string())?;
+        let parsed = serde_json::from_str::<Config>(&text)
+            .map_err(|error| format!("Not a Muelle configuration: {error}"))?;
+        let config = parsed.sanitized();
+        muelle_config::save(&current, &config).map_err(|error| error.to_string())?;
+        // A restored file carries pins too, so the Dock reloads its roster.
+        muelle_shell::dock_link::notify_pins_edited();
+        Ok(Some(config))
     })
     .await
     .map_err(|error| error.to_string())?
@@ -494,6 +556,8 @@ fn main() {
             pick_folder,
             add_dock_apps,
             pick_clock_target,
+            backup_config,
+            restore_config,
             check_update,
             install_update,
             open_release_notes,

@@ -57,6 +57,8 @@ pub struct Strings {
     pub folder_unavailable: &'static str,
     pub change_folder: &'static str,
     pub remove_from_dock: &'static str,
+    pub find_app: &'static str,
+    pub find_app_hint: &'static str,
     pub shell_operation_failed: &'static str,
     pub keyboard_settings: &'static str,
     pub keyboard: &'static str,

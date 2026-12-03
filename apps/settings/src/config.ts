@@ -97,6 +97,16 @@ export interface Config {
   showRecents: boolean;
   /** A large clock and date over the desktop wallpaper. */
   desktopClock: boolean;
+  desktopClockWeekday?: boolean;
+  desktopClock24Hour?: boolean;
+  desktopClockSeconds?: boolean;
+  desktopClockWeather?: boolean;
+  desktopClockClick?: boolean;
+  desktopClockAutoContrast?: boolean;
+  desktopClockFontSize?: number;
+  desktopClockOpacity?: number;
+  desktopClockOffsetX?: number;
+  desktopClockOffsetY?: number;
   bounceOnOpen: boolean;
   mascot: boolean;
   mascotCharacter?: MascotCharacter;
@@ -115,6 +125,9 @@ export interface Config {
 export const ICON_SIZE = { min: 24, max: 96 } as const;
 export const DOCK_EDGE_GAP = { min: 0, max: 32 } as const;
 export const MAX_MAGNIFIED_SIZE = 160;
+export const DESKTOP_CLOCK_FONT = { min: 32, max: 120 } as const;
+export const DESKTOP_CLOCK_OPACITY = { min: 25, max: 100 } as const;
+export const DESKTOP_CLOCK_OFFSET = { min: -800, max: 800 } as const;
 
 export const loadConfig = () => invoke<Config>("get_config");
 export const takeSettingsTarget = () =>
@@ -154,6 +167,10 @@ export const pickFolder = (current: string | null) =>
 /** Adds the picked apps or shortcuts to the Dock; resolves to how many. */
 export const addDockApps = (apps: string, all: string) =>
   invoke<number>("add_dock_apps", { apps, all });
+/** Saves a copy under Documents; resolves to its path. */
+export const backupConfigFile = () => invoke<string>("backup_config");
+/** Replaces the configuration with a picked backup, or null if cancelled. */
+export const restoreConfigFile = () => invoke<Config | null>("restore_config");
 /** An app or shortcut for the clock to open, or null if the user cancels. */
 export const pickClockTarget = (
   current: string | null,

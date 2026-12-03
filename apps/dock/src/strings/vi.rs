@@ -47,4 +47,6 @@ pub(super) const TEXT: Strings = Strings {
     folder_unavailable: "Thư mục không khả dụng",
     change_folder: "&Đổi thư mục…",
     remove_from_dock: "&Gỡ khỏi Dock",
+    find_app: "Tìm &ứng dụng…",
+    find_app_hint: "Nhập tên ứng dụng",
 };

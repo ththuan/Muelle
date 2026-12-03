@@ -312,11 +312,15 @@ const CMD_REMOVE_FOLDER: u32 = 16;
 const CMD_FORGET_RECENT: u32 = 17;
 const CMD_END_TASK: u32 = 18;
 const CMD_HIDE_FIXED: u32 = 19;
+const CMD_SPOTLIGHT: u32 = 20;
 const CMD_WINDOW: u32 = 100;
 /// Jump list entries start here, after any window command.
 const CMD_JUMP: u32 = 1000;
 const MENU_WINDOWS: usize = 12;
 const MENU_TITLE_CHARS: usize = 60;
+/// Global hotkeys: dock visibility and quick app search.
+pub(super) const HOTKEY_DOCK: i32 = 1;
+pub(super) const HOTKEY_SPOTLIGHT: i32 = 2;
 
 static SHELL_HOOK: OnceLock<u32> = OnceLock::new();
 static TASKBAR_CREATED: OnceLock<u32> = OnceLock::new();
@@ -448,6 +452,7 @@ pub(crate) enum Outside {
         program: String,
     },
     ShowDesktop,
+    Spotlight,
 }
 
 pub(crate) struct MenuRequest {
@@ -716,6 +721,9 @@ pub(crate) struct App {
     taskbar_attempts: u8,
     fullscreen: bool,
     smart_hidden: bool,
+    /// The global hotkey asked for the dock to stay shown or hidden until it
+    /// is pressed again. `None` follows the configured hiding policy.
+    manual_visible: Option<bool>,
     /// Since when the dock's window is kept out of view while it moves to
     /// another display (see `App::reveal_dock`).
     moving_since: Option<Instant>,
