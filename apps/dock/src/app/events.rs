@@ -719,6 +719,9 @@ pub(super) unsafe extern "system" fn wndproc(
         WM_TIMER if w.0 == super::COMPANION_TIMER => {
             with_app("mascota en reposo", App::companion_tick)
         }
+        WM_TIMER if w.0 == super::CLOCK_TIMER => {
+            with_app("reloj de escritorio", App::desktop_clock_tick)
+        }
         WM_TIMER if w.0 == WELCOME_TIMER => with_app("bienvenida", App::welcome),
         WM_TIMER if w.0 == BREAK_TIMER => with_app("descanso", App::break_tick),
         // Unlocked: maybe the first time today (see `App::welcome`).

@@ -224,5 +224,7 @@
     "Puente Golden Gate",
     "Colinas verdes con niebla",
     "Ondas azules"
-  ]
+  ],
+  "desktopClock": "Reloj de escritorio",
+  "desktopClockHint": "Hora y fecha en el centro del escritorio."
 }

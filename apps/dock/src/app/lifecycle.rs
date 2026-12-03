@@ -243,6 +243,7 @@ pub fn run() -> Result<()> {
             app_aliases: HashMap::new(),
             program_aliases: HashMap::new(),
             pending_launch: None,
+            desktop_clock: None,
             preview_order: PreviewOrder::default(),
             last_rects: HashMap::new(),
             entries: Vec::new(),
@@ -335,6 +336,9 @@ pub fn run() -> Result<()> {
         // `sync` recomposes only when the list changes; run it unconditionally at startup.
         if app.stage.is_none() {
             app.refresh()?;
+        }
+        if let Err(error) = app.sync_desktop_clock() {
+            muelle_shell::log::line(&format!("inicio: reloj de escritorio: {error:#}"));
         }
         // Hide the Windows taskbar as soon as the dock exists, in the
         // background: it is a synchronous Explorer call (50-500 ms, longer

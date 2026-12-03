@@ -248,6 +248,9 @@ impl App {
             self.sync()?;
         }
         self.sync_thumbnails();
+        if let Err(error) = self.sync_desktop_clock() {
+            muelle_shell::log::line(&format!("reloj de escritorio: {error:#}"));
+        }
         self.apply_menu_bar_setting();
         self.update_menu_bar_app()?;
         self.calm_windows();

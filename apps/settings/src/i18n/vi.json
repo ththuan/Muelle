@@ -32,6 +32,8 @@
   "themeLiquidGlass": "Kính lỏng",
   "themeDock": "Chủ đề Dock",
   "themeDockHint": "Hiệu ứng kính sẽ đặc khi tắt độ trong suốt của Windows hoặc bật tiết kiệm năng lượng.",
+  "desktopClock": "Đồng hồ màn hình",
+  "desktopClockHint": "Giờ và ngày tháng ở giữa trên màn hình nền.",
   "menuBarThemeSame": "Dùng cùng chủ đề cho thanh menu",
   "menuBarThemeSameHint": "Tắt để chọn chủ đề riêng cho thanh menu.",
   "menuBarTheme": "Chủ đề thanh menu",

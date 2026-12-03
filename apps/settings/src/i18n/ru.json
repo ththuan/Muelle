@@ -224,5 +224,7 @@
     "Golden Gate Bridge",
     "Misty green hills",
     "Blue abstract waves"
-  ]
+  ],
+  "desktopClock": "Часы на рабочем столе",
+  "desktopClockHint": "Время и дата в центре рабочего стола."
 }

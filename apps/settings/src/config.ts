@@ -95,6 +95,8 @@ export interface Config {
   /** Unpinned apps appear while open; off, the Dock shows pinned apps only. */
   showOpenApps: boolean;
   showRecents: boolean;
+  /** A large clock and date over the desktop wallpaper. */
+  desktopClock: boolean;
   bounceOnOpen: boolean;
   mascot: boolean;
   mascotCharacter?: MascotCharacter;

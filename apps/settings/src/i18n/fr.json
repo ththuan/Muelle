@@ -224,5 +224,7 @@
     "Pont du Golden Gate",
     "Collines vertes dans la brume",
     "Vagues abstraites bleues"
-  ]
+  ],
+  "desktopClock": "Horloge du bureau",
+  "desktopClockHint": "Heure et date au centre du bureau."
 }

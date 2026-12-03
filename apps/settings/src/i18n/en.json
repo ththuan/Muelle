@@ -32,6 +32,8 @@
   "themeLiquidGlass": "Liquid Glass",
   "themeDock": "Dock theme",
   "themeDockHint": "Glass looks solid with Windows transparency off or energy saver on.",
+  "desktopClock": "Desktop clock",
+  "desktopClockHint": "Time and date in the middle of the desktop.",
   "menuBarThemeSame": "Same theme for the menu bar",
   "menuBarThemeSameHint": "Turn off to choose a separate menu bar theme.",
   "menuBarTheme": "Menu bar theme",

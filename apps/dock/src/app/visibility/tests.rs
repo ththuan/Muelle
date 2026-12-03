@@ -80,6 +80,7 @@ impl Fixture {
             app_aliases: HashMap::new(),
             program_aliases: HashMap::new(),
             pending_launch: None,
+            desktop_clock: None,
             preview_order: PreviewOrder::default(),
             last_rects: HashMap::new(),
             entries: Vec::new(),

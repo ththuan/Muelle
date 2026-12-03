@@ -144,6 +144,9 @@ pub struct Config {
     /// Retired: closed apps never return to the Dock. Kept so older files
     /// still load and the Settings shape stays compatible; it is ignored.
     pub show_recents: bool,
+    /// A large clock and date over the desktop wallpaper, at the top centre
+    /// of the primary display. It hides while a window reaches it.
+    pub desktop_clock: bool,
     /// Icons bounce while the app they open is starting.
     pub bounce_on_open: bool,
     /// The mascot comes out for moments worth it (an AI plan resetting or
@@ -591,6 +594,7 @@ impl Default for Config {
             show_indicators: true,
             show_open_apps: false,
             show_recents: false,
+            desktop_clock: true,
             bounce_on_open: true,
             mascot: true,
             mascot_character: MascotCharacter::Santa,
@@ -1206,6 +1210,7 @@ mod tests {
         assert_eq!(config.icon_size, 56);
         assert!(config.show_indicators && !config.show_recents && config.bounce_on_open);
         assert!(!config.show_open_apps);
+        assert!(config.desktop_clock);
         assert!(config.check_updates);
         // Files from before automatic updates get them, like new installs.
         assert!(config.auto_update);

@@ -32,6 +32,8 @@
   "themeLiquidGlass": "Vidro líquido",
   "themeDock": "Tema do Dock",
   "themeDockHint": "O vidro fica opaco sem transparência do Windows ou com economia de energia.",
+  "desktopClock": "Relógio da área de trabalho",
+  "desktopClockHint": "Hora e data no centro da área de trabalho.",
   "menuBarThemeSame": "Mesmo tema na barra de menus",
   "menuBarThemeSameHint": "Desative para escolher outro tema na barra.",
   "menuBarTheme": "Tema da barra de menus",

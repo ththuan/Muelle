@@ -444,6 +444,13 @@ export function App() {
                   onChange={(appearance) => update({ appearance })}
                 />
                 <p className="card-note row-hint">{ownMenuBarTheme ? t.themeDockHint : t.themeHint}</p>
+                <Row icon={<SettingIcon name="clock" />} label={t.desktopClock} hint={t.desktopClockHint}>
+                  <Toggle
+                    label={t.desktopClock}
+                    checked={config.desktopClock ?? true}
+                    onChange={(desktopClock) => update({ desktopClock })}
+                  />
+                </Row>
                 <Row icon={<SettingIcon name="menu" />} label={t.menuBarThemeSame} hint={t.menuBarThemeSameHint}>
                   <Toggle
                     label={t.menuBarThemeSame}

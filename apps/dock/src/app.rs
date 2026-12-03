@@ -16,6 +16,7 @@
 
 mod activation;
 mod assets;
+mod clock;
 mod companion;
 pub(crate) use companion::companion_poke;
 mod drag;
@@ -234,6 +235,8 @@ const PREVIEW_TIMER: usize = 13;
 const MASCOT_TIMER: usize = 14;
 const MASCOT_POLL_MS: u32 = 50;
 const COMPANION_TIMER: usize = 20;
+const CLOCK_TIMER: usize = 22;
+const CLOCK_INTERVAL_MS: u32 = 1000;
 const EDGE_TIMER: usize = 15;
 /// The charger act at most this often, however many times it is plugged.
 const CHARGING_AGAIN: std::time::Duration = std::time::Duration::from_secs(10 * 60);
@@ -724,6 +727,7 @@ pub(crate) struct App {
     app_aliases: HashMap<String, String>,
     program_aliases: HashMap<String, String>,
     pending_launch: Option<PendingLaunch>,
+    desktop_clock: Option<crate::desktop_clock::DesktopClock>,
     preview_order: PreviewOrder,
     /// Where each window was last seen on screen while not maximized, for
     /// the genie of snapped windows (see `tracker::rect_before_minimize`).
