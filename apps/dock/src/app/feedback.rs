@@ -710,11 +710,13 @@ mod attention_tests {
             TrackedWindow {
                 hwnd: 7,
                 app_id: "chat".into(),
+                program: "chat".into(),
                 minimized: true,
             },
             TrackedWindow {
                 hwnd: 8,
                 app_id: "chat".into(),
+                program: "chat".into(),
                 minimized: false,
             },
         ];

@@ -46,6 +46,9 @@ const FRAME_HOST_CLASS: &str = "ApplicationFrameWindow";
 pub struct TrackedWindow {
     pub hwnd: isize,
     pub app_id: String,
+    /// Normalized executable path behind the window. Empty for host frames
+    /// whose real program is a packaged app rather than the frame process.
+    pub program: String,
     pub minimized: bool,
 }
 
@@ -68,6 +71,7 @@ pub fn normalize_id(id: &str) -> String {
 #[derive(Debug, Default)]
 pub struct WindowTracker {
     app_ids: HashMap<isize, String>,
+    programs: HashMap<isize, String>,
 }
 
 impl WindowTracker {
@@ -115,19 +119,24 @@ impl WindowTracker {
             .filter(|&hwnd| is_app_window(hwnd, show_other_workspaces))
             .filter_map(|hwnd| {
                 let key = hwnd.0 as isize;
-                let app_id = match self.app_ids.get(&key) {
-                    Some(id) => id.clone(),
+                let (app_id, program) = match self.app_ids.get(&key) {
+                    Some(id) => (
+                        id.clone(),
+                        self.programs.get(&key).cloned().unwrap_or_default(),
+                    ),
                     // The newly created UWP app has not declared an identifier
                     // yet; do not cache it so the lookup can be retried.
                     None => {
-                        let id = app_id(hwnd)?;
+                        let (id, program) = identify_window(hwnd)?;
                         self.app_ids.insert(key, id.clone());
-                        id
+                        self.programs.insert(key, program.clone());
+                        (id, program)
                     }
                 };
                 Some(TrackedWindow {
                     hwnd: key,
                     app_id,
+                    program,
                     minimized: unsafe { IsIconic(hwnd).as_bool() },
                 })
             })
@@ -135,6 +144,8 @@ impl WindowTracker {
 
         // Remove closed windows because Windows reuses their handles.
         self.app_ids
+            .retain(|hwnd, _| windows.iter().any(|window| window.hwnd == *hwnd));
+        self.programs
             .retain(|hwnd, _| windows.iter().any(|window| window.hwnd == *hwnd));
         windows
     }
@@ -786,9 +797,11 @@ fn is_app_window(hwnd: HWND, show_other_workspaces: bool) -> bool {
     }
 }
 
-fn app_id(hwnd: HWND) -> Option<String> {
+/// The id the Dock groups the window under and the program behind it. The
+/// program lets a pinned `.exe` own the AUMID window its process publishes.
+fn identify_window(hwnd: HWND) -> Option<(String, String)> {
     if class_name(hwnd) == FRAME_HOST_CLASS {
-        return window_aumid(hwnd).map(|aumid| format!("{APPS_FOLDER}{aumid}"));
+        return window_aumid(hwnd).map(|aumid| (format!("{APPS_FOLDER}{aumid}"), String::new()));
     }
 
     // SAFETY: The process handle is closed before leaving the block, and the
@@ -800,28 +813,32 @@ fn app_id(hwnd: HWND) -> Option<String> {
 
         let mut buffer = [0u16; 1024];
         let mut len = buffer.len() as u32;
-        let id = if GetApplicationUserModelId(process, &mut len, Some(PWSTR(buffer.as_mut_ptr())))
-            .is_ok()
-        {
-            // `len` includes the null terminator.
-            let aumid = String::from_utf16_lossy(&buffer[..len.saturating_sub(1) as usize]);
-            Some(format!("{APPS_FOLDER}{aumid}"))
-        } else {
-            len = buffer.len() as u32;
-            QueryFullProcessImageNameW(
-                process,
-                PROCESS_NAME_WIN32,
-                PWSTR(buffer.as_mut_ptr()),
-                &mut len,
-            )
-            .ok()
-            .map(|()| {
-                let image = String::from_utf16_lossy(&buffer[..len as usize]);
-                desktop_window_identity(hwnd, &image).unwrap_or_else(|| normalize_id(&image))
-            })
-        };
+        let image = QueryFullProcessImageNameW(
+            process,
+            PROCESS_NAME_WIN32,
+            PWSTR(buffer.as_mut_ptr()),
+            &mut len,
+        )
+        .ok()
+        .map(|()| String::from_utf16_lossy(&buffer[..len as usize]));
+        let program = image.as_deref().map(normalize_id).unwrap_or_default();
+
+        let mut len = buffer.len() as u32;
+        let app_id =
+            if GetApplicationUserModelId(process, &mut len, Some(PWSTR(buffer.as_mut_ptr())))
+                .is_ok()
+            {
+                // `len` includes the null terminator.
+                let aumid = String::from_utf16_lossy(&buffer[..len.saturating_sub(1) as usize]);
+                format!("{APPS_FOLDER}{aumid}")
+            } else {
+                image
+                    .as_deref()
+                    .and_then(|image| desktop_window_identity(hwnd, image))
+                    .unwrap_or_else(|| program.clone())
+            };
         let _ = CloseHandle(process);
-        id
+        Some((app_id, program))
     }
 }
 
@@ -1269,6 +1286,7 @@ mod tests {
         .map(|(window, id)| TrackedWindow {
             hwnd: window.0.0 as isize,
             app_id: id.into(),
+            program: id.into(),
             minimized: false,
         });
         let foreground = right.0.0 as isize;

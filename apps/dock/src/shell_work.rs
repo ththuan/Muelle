@@ -106,12 +106,13 @@ impl Action {
                     let _ = AllowSetForegroundWindow(child.id());
                 }
             }
-            // Through its shortcut when it has one with arguments (issue #8).
+            // Through its shortcut when one carries more than the program
+            // (issue #8), or at least one that keeps its working directory.
             Self::Open { id } => {
-                launcher::open(&muelle_shell::pins::launch_target(&id).unwrap_or(id))?
+                launcher::open(&muelle_shell::pins::launch_source(&id).unwrap_or(id))?
             }
             Self::OpenAsAdmin { id } => {
-                launcher::open_as_admin(&muelle_shell::pins::launch_target(&id).unwrap_or(id))?;
+                launcher::open_as_admin(&muelle_shell::pins::launch_source(&id).unwrap_or(id))?;
             }
             Self::Reveal { path } => launcher::reveal(&path)?,
             Self::OpenWith { app, files } => launcher::open_with(&app, &files)?,

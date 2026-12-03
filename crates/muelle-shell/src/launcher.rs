@@ -92,6 +92,12 @@ fn shell_execute(verb: PCWSTR, id: &str, arguments: Option<&str>) -> Result<(), 
             .as_ref()
             .map_or(id, |profile| profile.executable.as_str()),
     );
+    // Some desktop apps expect to start beside their executable, not in the
+    // Dock's current folder. Shortcuts carry their own working directory.
+    let directory = (profile.is_none() && crate::tracker::is_program(id))
+        .then(|| std::path::Path::new(id).parent())
+        .flatten()
+        .map(|path| HSTRING::from(path.as_os_str()));
     let arguments = profile_arguments
         .as_deref()
         .or(arguments)
@@ -105,6 +111,9 @@ fn shell_execute(verb: PCWSTR, id: &str, arguments: Option<&str>) -> Result<(), 
         lpVerb: verb,
         lpFile: PCWSTR(file.as_ptr()),
         lpParameters: arguments
+            .as_ref()
+            .map_or(PCWSTR::null(), |value| PCWSTR(value.as_ptr())),
+        lpDirectory: directory
             .as_ref()
             .map_or(PCWSTR::null(), |value| PCWSTR(value.as_ptr())),
         nShow: SW_SHOWNORMAL.0,

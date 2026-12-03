@@ -484,6 +484,76 @@ unsafe fn take_string(text: PWSTR) -> Option<String> {
     }
 }
 
+/// What to launch for `id`: its kept shortcut with arguments when Muelle has
+/// one, otherwise the first Start Menu or Desktop shortcut that opens the
+/// program. That preserves arguments, working directory and shell identity for
+/// apps whose `.exe` is not enough on its own.
+///
+/// Requires COM to be initialized on the calling thread. Meant for the
+/// disposable shell worker, not the Dock's UI thread.
+#[must_use]
+pub fn launch_source(id: &str) -> Option<String> {
+    launch_target(id).or_else(|| {
+        crate::tracker::is_program(id)
+            .then(|| start_menu_shortcut_for(id))
+            .flatten()
+    })
+}
+
+fn start_menu_shortcut_for(program: &str) -> Option<String> {
+    for folder in start_menu_folders() {
+        let mut links = Vec::new();
+        collect_links(&folder, 0, &mut links);
+        for link in links {
+            let Some((target, arguments)) = read_link(&link) else {
+                continue;
+            };
+            // Only the plain shortcut: one with switches can be a special
+            // mode (an incognito window, an SDK folder in Explorer) rather
+            // than the app the user pinned.
+            if arguments.is_empty() && target.is_some_and(|target| normalize_id(&target) == program)
+            {
+                return Some(link.to_string_lossy().into_owned());
+            }
+        }
+    }
+    None
+}
+
+fn start_menu_folders() -> Vec<PathBuf> {
+    let mut folders = Vec::new();
+    if let Some(appdata) = env::var_os("APPDATA") {
+        let appdata = PathBuf::from(appdata);
+        folders.push(appdata.join("Microsoft\\Windows\\Start Menu\\Programs"));
+        folders.push(appdata.join("Desktop"));
+    }
+    if let Some(programdata) = env::var_os("ProgramData") {
+        folders.push(PathBuf::from(programdata).join("Microsoft\\Windows\\Start Menu\\Programs"));
+    }
+    if let Some(public) = env::var_os("PUBLIC") {
+        folders.push(PathBuf::from(public).join("Desktop"));
+    }
+    folders.retain(|folder| folder.is_dir());
+    folders
+}
+
+fn collect_links(folder: &Path, depth: u8, links: &mut Vec<PathBuf>) {
+    if depth > 6 {
+        return;
+    }
+    let Ok(entries) = fs::read_dir(folder) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            collect_links(&path, depth + 1, links);
+        } else if crate::tracker::is_shortcut(&path.to_string_lossy()) {
+            links.push(path);
+        }
+    }
+}
+
 /// The shortcut to open `id` with, when one carries more than the program:
 /// `wscript.exe "script.vbs"`, a browser profile, a web app. Searched among
 /// the shortcuts Muelle keeps and those pinned to the Windows taskbar, only

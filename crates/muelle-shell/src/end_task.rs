@@ -424,6 +424,7 @@ mod tests {
         let peers = vec![TrackedWindow {
             hwnd: peer.windows[0],
             app_id: app.clone(),
+            program: app.clone(),
             minimized: false,
         }];
         let prepared =
@@ -468,6 +469,7 @@ mod tests {
         let shared = [TrackedWindow {
             hwnd: victim.windows[1],
             app_id: "different-app".into(),
+            program: "different-app".into(),
             minimized: false,
         }];
         assert!(PreparedEndTask::capture(&app, &victim.windows[..1], &shared).is_none());

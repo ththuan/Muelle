@@ -185,6 +185,7 @@ mod preview_order_tests {
         TrackedWindow {
             hwnd,
             app_id: app.into(),
+            program: app.into(),
             minimized,
         }
     }

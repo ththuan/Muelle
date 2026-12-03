@@ -46,6 +46,24 @@ pub(super) fn selection_after_closing(index: usize, alive: &[bool]) -> Option<us
     Some((index - closed_before).min(left - 1))
 }
 
+/// The pinned `.exe` that owns an AUMID window of the same program, if any.
+/// Browser identities stay their own (profiles, PWAs), and an AUMID the user
+/// pinned explicitly always wins.
+fn pinned_identity<'a>(app_id: &str, program: &str, pinned: &'a [String]) -> Option<&'a str> {
+    if !app_id.starts_with("shell:AppsFolder\\")
+        || program.is_empty()
+        || muelle_shell::browser_profiles::is_profile(app_id)
+        || muelle_shell::browser_profiles::browser_name(program).is_some()
+        || pinned.iter().any(|pin| pin.as_str() == app_id)
+    {
+        return None;
+    }
+    pinned
+        .iter()
+        .find(|pin| pin.as_str() == program)
+        .map(String::as_str)
+}
+
 impl App {
     /// Screen rectangle, at rest and with the window's aspect ratio, where a
     /// minimized window lives in the dock: its app's icon, or its own
@@ -647,9 +665,19 @@ impl App {
     }
 
     pub(super) fn read_windows(&mut self) -> bool {
-        self.windows = self
+        let mut windows = self
             .tracker
             .list_with_workspaces(self.config.show_other_workspaces);
+        // Many desktop apps publish an AppUserModelID for their windows while
+        // the user pinned their .exe. Give those windows the pinned id so the
+        // dot, window list and click-to-focus all use one identity.
+        let pinned = self.roster.pinned_apps();
+        for window in &mut windows {
+            if let Some(pin) = pinned_identity(&window.app_id, &window.program, &pinned) {
+                window.app_id = pin.to_owned();
+            }
+        }
+        self.windows = windows;
         let changed = muelle_shell::browser_profiles::take_changed();
         for id in &changed {
             self.icons.invalidate(id);
@@ -678,6 +706,66 @@ impl App {
             }
             None => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod identity_tests {
+    use super::pinned_identity;
+
+    #[test]
+    fn aumid_windows_take_their_pinned_exe_identity() {
+        let pinned = vec![
+            r"c:\program files\microsoft office\root\office16\excel.exe".to_owned(),
+            r"shell:AppsFolder\Explicit.App".to_owned(),
+        ];
+        assert_eq!(
+            pinned_identity(
+                r"shell:AppsFolder\Microsoft.Office.EXCEL.EXE.15",
+                r"c:\program files\microsoft office\root\office16\excel.exe",
+                &pinned
+            ),
+            Some(r"c:\program files\microsoft office\root\office16\excel.exe")
+        );
+        // An AUMID the user pinned explicitly keeps its own identity.
+        assert_eq!(
+            pinned_identity(
+                r"shell:AppsFolder\Explicit.App",
+                r"c:\explicit\explicit.exe",
+                &pinned
+            ),
+            None
+        );
+        // Browser profiles, PWAs and programs with no exe are left alone.
+        assert_eq!(
+            pinned_identity(
+                "muelle:browser-profile:abc/chrome/Default",
+                r"c:\program files\google\chrome\application\chrome.exe",
+                &pinned
+            ),
+            None
+        );
+        assert_eq!(
+            pinned_identity(
+                r"shell:AppsFolder\Google.Chrome.App",
+                r"c:\program files\google\chrome\application\chrome.exe",
+                &pinned
+            ),
+            None
+        );
+        assert_eq!(
+            pinned_identity(r"shell:AppsFolder\No.Program", "", &pinned),
+            None
+        );
+        // An unpinned program stays under its AUMID.
+        assert_eq!(
+            pinned_identity(
+                r"shell:AppsFolder\Unpinned.App",
+                r"c:\other\unpinned.exe",
+                &pinned
+            ),
+            None
+        );
     }
 }
 
