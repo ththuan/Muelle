@@ -1,17 +1,11 @@
-//! A calm clock and date on the desktop: a click-through card near the top of
-//! the primary display, centred across it. It sits above the wallpaper but is
+//! A calm clock and date on the desktop: transparent text near the top of the
+//! primary display, centred across it. It sits above the wallpaper but is
 //! hidden as soon as an app window reaches it, so it never covers real work.
 
 use chrono::Local;
 use muelle_shell::system::primary_monitor;
 use windows::{
-    UI::{
-        Color,
-        Composition::{
-            CompositionBrush, CompositionRoundedRectangleGeometry, CompositionSpriteShape,
-            Compositor, Desktop::DesktopWindowTarget, ShapeVisual, SpriteVisual,
-        },
-    },
+    UI::Composition::{CompositionBrush, Desktop::DesktopWindowTarget, SpriteVisual},
     Win32::{
         Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM},
         System::LibraryLoader::GetModuleHandleW,
@@ -28,24 +22,22 @@ use windows_numerics::{Vector2, Vector3};
 
 use crate::gfx::{Gfx, Ink, LabelBrush};
 
-/// Logical size of the card and its contents.
-const CARD_WIDTH: f32 = 360.0;
-const CARD_HEIGHT: f32 = 180.0;
-const CARD_RADIUS: f32 = 26.0;
+/// Logical size of the transparent area the text lives in.
+const AREA_WIDTH: f32 = 360.0;
+const AREA_HEIGHT: f32 = 180.0;
 const TIME_TOP: f32 = 20.0;
 const DATE_TOP: f32 = 118.0;
 const TIME_FONT: f32 = 64.0;
 const DATE_FONT: f32 = 21.0;
-/// Logical gap between the screen top and the card.
+/// Logical gap between the screen top and the text.
 const TOP_MARGIN: f32 = 48.0;
+
 pub struct DesktopClock {
     hwnd: HWND,
     _target: DesktopWindowTarget,
-    compositor: Compositor,
-    card: ShapeVisual,
-    card_shape: CompositionSpriteShape,
-    card_geometry: CompositionRoundedRectangleGeometry,
+    time_shadow: SpriteVisual,
     time: SpriteVisual,
+    date_shadow: SpriteVisual,
     date: SpriteVisual,
     scale: f32,
     light: bool,
@@ -80,29 +72,21 @@ impl DesktopClock {
         root.SetRelativeSizeAdjustment(Vector2 { X: 1.0, Y: 1.0 })?;
         target.SetRoot(&root)?;
 
-        let card_geometry = gfx.compositor.CreateRoundedRectangleGeometry()?;
-        card_geometry.SetOffset(Vector2 { X: 0.5, Y: 0.5 })?;
-        let card_shape = gfx
-            .compositor
-            .CreateSpriteShapeWithGeometry(&card_geometry)?;
-        card_shape.SetStrokeThickness(1.0)?;
-        let card = gfx.compositor.CreateShapeVisual()?;
-        card.Shapes()?.Append(&card_shape)?;
-        root.Children()?.InsertAtTop(&card)?;
-
+        let time_shadow = gfx.compositor.CreateSpriteVisual()?;
         let time = gfx.compositor.CreateSpriteVisual()?;
+        let date_shadow = gfx.compositor.CreateSpriteVisual()?;
         let date = gfx.compositor.CreateSpriteVisual()?;
+        root.Children()?.InsertAtTop(&time_shadow)?;
         root.Children()?.InsertAtTop(&time)?;
+        root.Children()?.InsertAtTop(&date_shadow)?;
         root.Children()?.InsertAtTop(&date)?;
 
         let mut clock = Self {
             hwnd,
             _target: target,
-            compositor: gfx.compositor.clone(),
-            card,
-            card_shape,
-            card_geometry,
+            time_shadow,
             time,
+            date_shadow,
             date,
             scale: 0.0,
             light,
@@ -113,14 +97,13 @@ impl DesktopClock {
             bounds: RECT::default(),
             visible: false,
         };
-        clock.paint()?;
         clock.update(gfx, light)?;
         clock.set_visible(true)?;
         Ok(clock)
     }
 
     /// Repaint when the minute, the date or the palette changes, and keep the
-    /// card on the primary display. Cheap when nothing changed.
+    /// text on the primary display. Cheap when nothing changed.
     pub fn update(&mut self, gfx: &Gfx, light: bool) -> anyhow::Result<()> {
         let Some(monitor) = primary_monitor() else {
             return Ok(());
@@ -128,7 +111,7 @@ impl DesktopClock {
         let scale = monitor.scale.max(0.5);
         if (scale - self.scale).abs() > 0.001 {
             self.scale = scale;
-            self.layout(scale)?;
+            self.layout(scale);
         }
         let now = Local::now();
         let time = now.format("%H:%M").to_string();
@@ -136,18 +119,38 @@ impl DesktopClock {
         let theme_changed = light != self.light;
         if theme_changed {
             self.light = light;
-            self.paint()?;
         }
         let ink = self.ink();
+        let shadow_ink = if self.light { Ink::Light } else { Ink::Dark };
         if self.time_text != time || theme_changed || self.width == 0.0 {
             self.time_text = time;
             let label = gfx.text_brush_sized(&self.time_text, scale, TIME_FONT, true, ink)?;
-            self.set_label(&self.time, &label, self.width, TIME_TOP * scale)?;
+            self.set_label(&self.time, &label, TIME_TOP * scale, 0.0, 0.0, 1.0)?;
+            let shadow =
+                gfx.text_brush_sized(&self.time_text, scale, TIME_FONT, true, shadow_ink)?;
+            self.set_label(
+                &self.time_shadow,
+                &shadow,
+                TIME_TOP * scale,
+                0.0,
+                2.0 * scale,
+                0.5,
+            )?;
         }
         if self.date_text != date || theme_changed || self.width == 0.0 {
             self.date_text = date;
             let label = gfx.text_brush_sized(&self.date_text, scale, DATE_FONT, false, ink)?;
-            self.set_label(&self.date, &label, self.width, DATE_TOP * scale)?;
+            self.set_label(&self.date, &label, DATE_TOP * scale, 0.0, 0.0, 1.0)?;
+            let shadow =
+                gfx.text_brush_sized(&self.date_text, scale, DATE_FONT, false, shadow_ink)?;
+            self.set_label(
+                &self.date_shadow,
+                &shadow,
+                DATE_TOP * scale,
+                0.0,
+                1.5 * scale,
+                0.5,
+            )?;
         }
         self.reposition(monitor.screen)?;
         Ok(())
@@ -170,61 +173,9 @@ impl DesktopClock {
         self.bounds
     }
 
-    fn layout(&mut self, scale: f32) -> anyhow::Result<()> {
-        self.width = (CARD_WIDTH * scale).round().max(1.0);
-        self.height = (CARD_HEIGHT * scale).round().max(1.0);
-        self.card.SetSize(Vector2 {
-            X: self.width,
-            Y: self.height,
-        })?;
-        self.card_geometry.SetSize(Vector2 {
-            X: (self.width - 1.0).max(0.0),
-            Y: (self.height - 1.0).max(0.0),
-        })?;
-        self.card_geometry.SetCornerRadius(Vector2 {
-            X: CARD_RADIUS * scale,
-            Y: CARD_RADIUS * scale,
-        })?;
-        Ok(())
-    }
-
-    fn paint(&self) -> anyhow::Result<()> {
-        let (fill, border) = if self.light {
-            (
-                Color {
-                    A: 216,
-                    R: 250,
-                    G: 250,
-                    B: 252,
-                },
-                Color {
-                    A: 42,
-                    R: 0,
-                    G: 0,
-                    B: 0,
-                },
-            )
-        } else {
-            (
-                Color {
-                    A: 168,
-                    R: 14,
-                    G: 16,
-                    B: 22,
-                },
-                Color {
-                    A: 46,
-                    R: 255,
-                    G: 255,
-                    B: 255,
-                },
-            )
-        };
-        self.card_shape
-            .SetFillBrush(&self.compositor.CreateColorBrushWithColor(fill)?)?;
-        self.card_shape
-            .SetStrokeBrush(&self.compositor.CreateColorBrushWithColor(border)?)?;
-        Ok(())
+    fn layout(&mut self, scale: f32) {
+        self.width = (AREA_WIDTH * scale).round().max(1.0);
+        self.height = (AREA_HEIGHT * scale).round().max(1.0);
     }
 
     fn ink(&self) -> Ink {
@@ -235,8 +186,10 @@ impl DesktopClock {
         &self,
         visual: &SpriteVisual,
         label: &LabelBrush,
-        card_width: f32,
         top: f32,
+        offset_x: f32,
+        offset_y: f32,
+        opacity: f32,
     ) -> anyhow::Result<()> {
         let brush: CompositionBrush = label.brush.cast()?;
         visual.SetBrush(&brush)?;
@@ -245,10 +198,11 @@ impl DesktopClock {
             Y: label.height,
         })?;
         visual.SetOffset(Vector3 {
-            X: ((card_width - label.width) / 2.0).round(),
-            Y: top.round(),
+            X: ((self.width - label.width) / 2.0 + offset_x).round(),
+            Y: (top + offset_y).round(),
             Z: 0.0,
         })?;
+        visual.SetOpacity(opacity)?;
         Ok(())
     }
 
@@ -258,15 +212,12 @@ impl DesktopClock {
         let left = screen.left + ((screen.right - screen.left - width) / 2);
         // Close to the top edge, leaving a small gap below the menu bar.
         let top = screen.top + (TOP_MARGIN * self.scale).round() as i32;
-        let bounds = RECT {
+        self.bounds = RECT {
             left,
             top,
             right: left + width,
             bottom: top + height,
         };
-        if bounds != self.bounds {
-            self.bounds = bounds;
-        }
         // SAFETY: Our own live window.
         unsafe {
             let _ = SetWindowPos(
