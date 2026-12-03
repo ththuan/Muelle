@@ -664,6 +664,14 @@ impl App {
         Ok(())
     }
 
+    /// A pin whose launch has not produced a window yet. Further clicks wait
+    /// for it instead of starting another instance.
+    pub(super) fn launching_pin(&self, id: &str) -> bool {
+        self.pending_launch.as_ref().is_some_and(|pending| {
+            pending.pin == id && pending.started.elapsed().as_secs_f32() < LAUNCH_ALIAS_SECONDS
+        })
+    }
+
     /// Notes that the pin `id` was clicked to launch an app whose window
     /// identity may differ (an updater or launcher starts the real program).
     pub(super) fn note_launch(&mut self, id: String) {

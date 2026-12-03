@@ -548,6 +548,9 @@ impl App {
             }
             CMD_OPEN => {
                 if role == Role::App {
+                    if self.launching_pin(&id) {
+                        return Ok(None);
+                    }
                     self.start_bounce(id.clone(), None);
                     self.note_launch(id.clone());
                 }

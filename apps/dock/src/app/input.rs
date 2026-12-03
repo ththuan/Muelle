@@ -371,6 +371,11 @@ impl App {
             }
             None
         } else if windows.is_empty() {
+            // A slow app is still opening: the second click must not start it
+            // twice (Excel, for one, opens a second window that way).
+            if self.launching_pin(&id) {
+                return None;
+            }
             self.start_bounce(id.clone(), None);
             self.note_launch(id.clone());
             Some(Outside::Open(id))
