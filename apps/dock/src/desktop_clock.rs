@@ -1,7 +1,6 @@
-//! A calm clock and date on the desktop: a click-through card in the upper
-//! third of the primary display, centred across it. It sits above the
-//! wallpaper but is hidden as soon as an app window reaches it, so it never
-//! covers real work.
+//! A calm clock and date on the desktop: a click-through card near the top of
+//! the primary display, centred across it. It sits above the wallpaper but is
+//! hidden as soon as an app window reaches it, so it never covers real work.
 
 use chrono::Local;
 use muelle_shell::system::primary_monitor;
@@ -37,6 +36,8 @@ const TIME_TOP: f32 = 20.0;
 const DATE_TOP: f32 = 118.0;
 const TIME_FONT: f32 = 64.0;
 const DATE_FONT: f32 = 21.0;
+/// Logical gap between the screen top and the card.
+const TOP_MARGIN: f32 = 48.0;
 pub struct DesktopClock {
     hwnd: HWND,
     _target: DesktopWindowTarget,
@@ -255,8 +256,8 @@ impl DesktopClock {
         let width = self.width as i32;
         let height = self.height as i32;
         let left = screen.left + ((screen.right - screen.left - width) / 2);
-        // The card's centre sits one third of the way down the display.
-        let top = screen.top + (((screen.bottom - screen.top) / 3 - height / 2).max(0));
+        // Close to the top edge, leaving a small gap below the menu bar.
+        let top = screen.top + (TOP_MARGIN * self.scale).round() as i32;
         let bounds = RECT {
             left,
             top,

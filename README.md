@@ -48,8 +48,8 @@
   (hidden only while the active window reaches under them).
 - Appearance: follow Windows, or pick Light, Dark, Frosted glass, Clear or
   Aurora; plus an offline wallpaper gallery.
-- Desktop clock: a large time and date in the upper third of the wallpaper,
-  hidden while a window reaches it. Turn it off in Settings → Appearance.
+- Desktop clock: a large time and date near the top of the wallpaper, hidden
+  while a window reaches it. Turn it off in Settings → Appearance.
 - An optional system monitor in the menu bar: CPU, memory and network speed.
 - A pixel-art mascot for moments worth it: AI plans, the battery, the network,
   the recycle bin and a daily hello. Santa is the default; Claude's crab, a cat,
