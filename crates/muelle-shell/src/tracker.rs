@@ -832,10 +832,8 @@ fn identify_window(hwnd: HWND) -> Option<(String, String)> {
                 let aumid = String::from_utf16_lossy(&buffer[..len.saturating_sub(1) as usize]);
                 format!("{APPS_FOLDER}{aumid}")
             } else {
-                image
-                    .as_deref()
-                    .and_then(|image| desktop_window_identity(hwnd, image))
-                    .unwrap_or_else(|| program.clone())
+                let image = image.as_deref()?;
+                desktop_window_identity(hwnd, image).unwrap_or_else(|| program.clone())
             };
         let _ = CloseHandle(process);
         Some((app_id, program))
