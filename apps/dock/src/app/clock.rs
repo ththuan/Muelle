@@ -50,7 +50,24 @@ impl App {
         };
         clock.update(&self.gfx, light)?;
         let bounds = clock.bounds();
+        let foreground = tracker::foreground_window();
+        let shell_ui = foreground != 0 && {
+            let window = HWND(foreground as *mut _);
+            tracker::is_task_switcher(window) || {
+                let class = tracker::foreground_class().to_ascii_lowercase();
+                [
+                    "startmenuexperiencehost.exe",
+                    "shellexperiencehost.exe",
+                    "searchhost.exe",
+                    "textinputhost.exe",
+                    "lockapp.exe",
+                ]
+                .iter()
+                .any(|host| class.ends_with(host))
+            }
+        };
         let covered = self.fullscreen
+            || shell_ui
             || self
                 .windows
                 .iter()
