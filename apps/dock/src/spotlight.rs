@@ -248,7 +248,7 @@ fn create_window() -> windows::core::Result<HWND> {
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, state as isize);
         // SAFETY: `state` was just allocated and stored on this window; it is
         // only freed when the window is destroyed.
-        let state = unsafe { &mut *state };
+        let state = &mut *state;
         let old = SetWindowLongPtrW(edit, GWLP_WNDPROC, edit_proc as *const () as isize);
         state.edit_original = old;
         let cue = HSTRING::from(crate::strings::text().find_app_hint);
