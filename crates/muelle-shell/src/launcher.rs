@@ -27,7 +27,7 @@ use windows::{
                 IsWindow, IsWindowVisible, PostMessageW, SMTO_ABORTIFHUNG, SW_MINIMIZE, SW_RESTORE,
                 SW_SHOWNORMAL, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER,
                 SWP_NOSIZE, SWP_NOZORDER, SendMessageTimeoutW, SetForegroundWindow, SetWindowPos,
-                ShowWindowAsync, SwitchToThisWindow, WM_CLOSE, WM_NULL, WS_EX_TOPMOST,
+                ShowWindowAsync, SwitchToThisWindow, WM_NULL, WS_EX_TOPMOST,
             },
         },
     },
@@ -463,14 +463,11 @@ pub fn reveal(path: &str) -> Result<(), LaunchError> {
     )
 }
 
-/// Asks the windows to close, as the close button does; each app can prompt
-/// the user to save changes.
+/// Asks each window to close, as its title-bar Close button does; each app
+/// can prompt the user to save changes.
 pub fn close(windows: &[isize]) {
     for &hwnd in windows {
-        // SAFETY: Only a message is sent; if the window no longer exists, the call has no effect.
-        unsafe {
-            let _ = PostMessageW(Some(HWND(hwnd as *mut _)), WM_CLOSE, WPARAM(0), LPARAM(0));
-        }
+        crate::tracker::request_close_window(hwnd);
     }
 }
 

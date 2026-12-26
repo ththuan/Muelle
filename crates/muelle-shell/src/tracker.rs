@@ -29,10 +29,11 @@ use windows::{
                 EnumWindows, GW_OWNER, GWL_EXSTYLE, GWL_STYLE, GetClassNameW, GetClientRect,
                 GetForegroundWindow, GetWindow, GetWindowLongW, GetWindowPlacement, GetWindowRect,
                 GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow,
-                IsWindowVisible, IsZoomed, PostMessageW, SM_CXPADDEDBORDER, SM_CXSIZEFRAME,
-                SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE,
-                SetWindowPos, WINDOWPLACEMENT, WM_CLOSE, WPF_RESTORETOMAXIMIZED, WS_EX_APPWINDOW,
-                WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_MAXIMIZE, WS_THICKFRAME,
+                IsWindowVisible, IsZoomed, PostMessageW, SC_CLOSE, SM_CXPADDEDBORDER,
+                SM_CXSIZEFRAME, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER,
+                SWP_NOSIZE, SetWindowPos, WINDOWPLACEMENT, WM_SYSCOMMAND, WPF_RESTORETOMAXIMIZED,
+                WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_MAXIMIZE,
+                WS_THICKFRAME,
             },
         },
     },
@@ -915,18 +916,29 @@ fn window_aumid(hwnd: HWND) -> Option<String> {
     (!aumid.is_empty()).then_some(aumid)
 }
 
-/// Requests a window to close gracefully by posting `WM_CLOSE`.
-/// Returns `true` if the message was successfully posted.
+/// Requests a single window to close the way its title-bar Close button does:
+/// by posting `WM_SYSCOMMAND` with `SC_CLOSE`.
 ///
-/// Never terminates the process; the application can prompt the user to save changes.
+/// Posting `WM_CLOSE` directly makes Office apps treat the request as an
+/// application-wide exit and close every open workbook or document. The Close
+/// button and Alt+F4 send `SC_CLOSE`, which closes only that window.
+///
+/// Returns `true` if the message was successfully posted. Never terminates the
+/// process; the application can prompt the user to save changes.
 pub fn request_close_window(hwnd: isize) -> bool {
     let hwnd = HWND(hwnd as *mut _);
-    // SAFETY: Read-only window validation and posting WM_CLOSE message.
+    // SAFETY: Read-only window validation and posting WM_SYSCOMMAND/SC_CLOSE.
     unsafe {
         if !IsWindow(Some(hwnd)).as_bool() {
             return false;
         }
-        PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0)).is_ok()
+        PostMessageW(
+            Some(hwnd),
+            WM_SYSCOMMAND,
+            WPARAM(SC_CLOSE as usize),
+            LPARAM(0),
+        )
+        .is_ok()
     }
 }
 
@@ -992,6 +1004,96 @@ mod tests {
             assert!(!workspace_cloak_allowed(flags, false), "flags={flags}");
             assert!(!workspace_cloak_allowed(flags, true), "flags={flags}");
         }
+    }
+
+    #[test]
+    fn requesting_close_matches_the_title_bar_close_command() -> windows::core::Result<()> {
+        use std::{
+            sync::atomic::{AtomicBool, Ordering},
+            time::{Duration, Instant},
+        };
+
+        use windows::{
+            Win32::{
+                Foundation::LRESULT,
+                System::LibraryLoader::GetModuleHandleW,
+                UI::WindowsAndMessaging::{
+                    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, MSG,
+                    PM_REMOVE, PeekMessageW, RegisterClassW, UnregisterClassW, WNDCLASSW, WS_POPUP,
+                },
+            },
+            core::w,
+        };
+
+        static SAW_CLOSE: AtomicBool = AtomicBool::new(false);
+        unsafe extern "system" fn close_probe(
+            hwnd: HWND,
+            msg: u32,
+            w: WPARAM,
+            l: LPARAM,
+        ) -> LRESULT {
+            if msg == WM_SYSCOMMAND && (w.0 & 0xFFF0) == (SC_CLOSE as usize & 0xFFF0) {
+                SAW_CLOSE.store(true, Ordering::SeqCst);
+                return LRESULT(0);
+            }
+            // SAFETY: Unhandled messages go to the default window procedure.
+            unsafe { DefWindowProcW(hwnd, msg, w, l) }
+        }
+
+        struct Fixture(HWND);
+        impl Drop for Fixture {
+            fn drop(&mut self) {
+                // SAFETY: The fixture owns this hidden test window.
+                unsafe {
+                    let _ = DestroyWindow(self.0);
+                }
+            }
+        }
+
+        let class = w!("MuelleCloseProbe");
+        // SAFETY: The class stays registered until the fixture is dropped, and
+        // the window is hidden so the test never covers the desktop.
+        unsafe {
+            let instance = GetModuleHandleW(None)?;
+            let registered = RegisterClassW(&WNDCLASSW {
+                hInstance: instance.into(),
+                lpszClassName: class,
+                lpfnWndProc: Some(close_probe),
+                ..Default::default()
+            });
+            assert_ne!(registered, 0);
+            let window = Fixture(CreateWindowExW(
+                Default::default(),
+                class,
+                w!("Close probe"),
+                WS_POPUP,
+                0,
+                0,
+                1,
+                1,
+                None,
+                None,
+                Some(instance.into()),
+                None,
+            )?);
+            SAW_CLOSE.store(false, Ordering::SeqCst);
+            assert!(request_close_window(window.0.0 as isize));
+            let deadline = Instant::now() + Duration::from_secs(2);
+            while !SAW_CLOSE.load(Ordering::SeqCst) && Instant::now() < deadline {
+                let mut message = MSG::default();
+                while PeekMessageW(&mut message, Some(window.0), 0, 0, PM_REMOVE).as_bool() {
+                    DispatchMessageW(&message);
+                }
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            assert!(
+                SAW_CLOSE.load(Ordering::SeqCst),
+                "expected WM_SYSCOMMAND with SC_CLOSE"
+            );
+            drop(window);
+            let _ = UnregisterClassW(class, Some(instance.into()));
+        }
+        Ok(())
     }
 
     #[test]
