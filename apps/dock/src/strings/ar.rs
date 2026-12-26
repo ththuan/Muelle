@@ -49,4 +49,12 @@ pub(super) const TEXT: Strings = Strings {
     jump_tasks: "المهام",
     find_app: "&Find App…",
     find_app_hint: "Type an app name",
+    calendar_today: "اليوم",
+    calendar_notifications: "الإشعارات",
+    calendar_lunar: "القمري",
+    calendar_leap: "كبيسة",
+    calendar_day: "يوم",
+    calendar_month: "شهر",
+    calendar_year: "سنة",
+    calendar_weekdays: ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"],
 };

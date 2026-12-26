@@ -740,13 +740,6 @@ export function App() {
                     onChange={(showIndicators) => update({ showIndicators })}
                   />
                 </Row>
-                <Row icon={<SettingIcon name="windows" />} label={t.showOpenApps} hint={t.showOpenAppsHint}>
-                  <Toggle
-                    label={t.showOpenApps}
-                    checked={config.showOpenApps ?? false}
-                    onChange={(showOpenApps) => update({ showOpenApps })}
-                  />
-                </Row>
                 <Row icon={<SettingIcon name="jumpList" />} label={t.jumpLists} hint={t.jumpListsHint}>
                   <Toggle
                     label={t.jumpLists}

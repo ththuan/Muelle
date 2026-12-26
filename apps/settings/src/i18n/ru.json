@@ -83,7 +83,7 @@
   "menuBarNotifications": "Уведомления",
   "menuBarNotificationsHint": "Открывает центр уведомлений Windows.",
   "clockTarget": "Клик по часам открывает",
-  "clockTargetDefault": "Уведомления и календарь.",
+  "clockTargetDefault": "Календарь и лунный календарь.",
   "clockTargetChoose": "Выбрать…",
   "clockTargetReset": "Сбросить",
   "clockTargetApps": "Приложения и ярлыки",

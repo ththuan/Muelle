@@ -27,8 +27,8 @@
 - Launch, pin, reorder, and manage apps and open windows. The Dock holds only
   pinned apps: opening or closing an app never adds it. *Add apps…* in
   Settings → Dock pins several apps or shortcuts at once, drag as many shortcuts
-  as you like onto the Dock, and *Show open apps* optionally shows running apps
-  while they are open. The Dock keeps every pin on screen, shrinking its icons
+  as you like onto the Dock, and running apps stay in the Dock while they are
+  open, pinned or not. The Dock keeps every pin on screen, shrinking its icons
   on smaller displays instead of cutting any off.
 - Group pinned apps into a single dock icon: drop one app onto another, click
   the group to fan its apps out, and drag one out of the fan to take it back.
@@ -70,6 +70,11 @@
   the Search and Task View buttons if enabled on the Windows taskbar. The
   Widgets button is off by default and can be enabled in Settings. With more
   than one display, each display shows the bar.
+- Click the menu-bar clock to open a perpetual calendar (lịch vạn niên): browse
+  any month back to 1900, pick a day, and see its Vietnamese lunar date and
+  Can Chi year, month and day. A custom clock target in Settings still opens
+  that app or URI instead, and notifications remain available as their own
+  button.
 - A curved island in the menu bar for usage limits from Claude Code, Codex,
   OpenCode Go, Z.ai GLM Coding Plan, Gemini CLI, and Antigravity. Z.ai shows
   its 5-hour and weekly limits; Gemini Pro and Flash quotas appear separately
@@ -93,9 +98,8 @@ restored when Muelle exits.
 (Windows 10 version 1903 or later, or Windows 11; 64-bit) or pick a version from
 [this fork's Releases](https://github.com/ththuan/Muelle/releases).
 
-This fork adds the Vietnamese interface, keeps only pinned apps in the Dock,
-and pins several apps or shortcuts at once from Settings or by dragging them
-onto the Dock. The installer is built locally and is not code-signed: if
+This fork adds the Vietnamese interface and pins several apps or shortcuts at
+once from Settings or by dragging them onto the Dock. The installer is built locally and is not code-signed: if
 SmartScreen warns, choose **More info → Run anyway**.
 
 1. Run `Muelle-Setup.exe`. It installs for your user only: no administrator

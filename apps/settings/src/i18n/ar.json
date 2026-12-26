@@ -83,7 +83,7 @@
   "menuBarNotifications": "زر الإشعارات",
   "menuBarNotificationsHint": "يفتح مركز إشعارات Windows.",
   "clockTarget": "النقر على الساعة يفتح",
-  "clockTargetDefault": "الإشعارات والتقويم.",
+  "clockTargetDefault": "التقويم والتقويم القمري.",
   "clockTargetChoose": "اختيار…",
   "clockTargetReset": "استخدام الافتراضي",
   "clockTargetApps": "التطبيقات والاختصارات",

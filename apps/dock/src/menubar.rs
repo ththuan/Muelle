@@ -3,7 +3,8 @@
 //! Hiding the Windows taskbar also hides its clock and status area; this bar
 //! brings them back: the name of the app in front, the battery, a control
 //! center button (opens the Windows quick settings: network, volume,
-//! brightness) and the date and time (opens the notification center).
+//! brightness) and the date and time (opens the built-in calendar, with
+//! lunar dates and Can Chi, or the user's chosen target).
 //!
 //! Cost while idle: one timer that fires once a minute, on the minute, to
 //! redraw the clock. Everything else is event-driven.
@@ -17,8 +18,10 @@
 //! and volume changes arrive through separate notifications; nothing polls.
 
 use anyhow::Result;
+mod calendar;
 #[path = "menubar/keyboard.rs"]
 mod keyboard;
+use calendar::{CalendarAction, CalendarState, CalendarView};
 use muelle_config::{IslandStyle, Language};
 use muelle_shell::{
     accessories::{Kind as AccessoryKind, Snapshot as AccessorySnapshot},
@@ -30,7 +33,7 @@ use muelle_shell::{
 };
 use std::{
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicBool, AtomicIsize, Ordering},
     },
     time::{Duration, Instant},
@@ -168,6 +171,8 @@ struct HitZones {
     panel_bottom: i32,
     /// The speaker icon while its volume slider is open, else empty.
     speaker: (i32, i32),
+    /// The clock while its calendar popup is open, else empty.
+    clock: (i32, i32),
 }
 
 impl HitZones {
@@ -176,7 +181,7 @@ impl HitZones {
         let within = |(left, right): (i32, i32)| point.x >= left && point.x < right;
         let in_bar = point.y >= self.bar_top && point.y < self.bar_bottom;
         let in_panel = point.y >= self.bar_bottom && point.y < self.panel_bottom;
-        (in_bar && (within(self.triggers) || within(self.speaker)))
+        (in_bar && (within(self.triggers) || within(self.speaker) || within(self.clock)))
             || (in_panel && within(self.panel))
     }
 
@@ -243,7 +248,7 @@ enum Action {
     AccessoryIndicator,
     QuickSettings,
     Notifications,
-    /// The clock: the user's own target, or the notification center.
+    /// The clock: the user's own target, or the perpetual calendar popup.
     Clock,
     /// The battery: power settings.
     Power,
@@ -325,6 +330,7 @@ struct Look {
     panel: Option<Island>,
     usage_refreshing: bool,
     track: Option<Track>,
+    calendar: CalendarView,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -361,13 +367,14 @@ impl Look {
                     .map(|provider| usage_row_height(self.usage.get(provider)))
                     .sum::<f32>()
             }
+            Some(Island::Calendar) => calendar::CALENDAR_HEIGHT,
             None => 0.0,
         }
     }
 
     fn panel_height(&self) -> f32 {
         let natural = self.panel_content_height();
-        if self.panel == Some(Island::Usage) {
+        if matches!(self.panel, Some(Island::Usage | Island::Calendar)) {
             let available = (self.screen.bottom - self.screen.top) as f32 / self.scale
                 - HEIGHT
                 - PANEL_GAP
@@ -386,6 +393,8 @@ enum Island {
     /// The volume slider under the speaker icon (issue #55): not opened
     /// from the island, so it has no trigger there.
     Volume,
+    /// The perpetual calendar under the clock: opened from the bar, not the island.
+    Calendar,
 }
 
 #[derive(Clone, Copy, Default, PartialEq)]
@@ -448,6 +457,7 @@ enum IslandAction {
     Mute,
     Refresh,
     ScrollUsage(i8),
+    Calendar(CalendarAction),
 }
 
 #[derive(Clone, Copy)]
@@ -600,6 +610,8 @@ pub struct MenuBar {
     /// In the bar row, where the pointer keeps the volume slider open: the
     /// speaker and the width of the slider under it. Empty while closed.
     volume_row_span: Span,
+    /// Like `volume_row_span` for the calendar popup under the clock.
+    calendar_row_span: Span,
     accessories: Option<accessories::Monitor>,
     accessories_enabled: bool,
     accessory_retry_at: Instant,
@@ -646,6 +658,9 @@ pub struct MenuBar {
     /// What the clock opens (`Config::menu_bar_clock_target`). Not drawn, so
     /// it lives outside `widgets` and changing it redraws nothing.
     clock_target: Option<String>,
+    /// The perpetual calendar's month and selected day, shared by the bar and
+    /// its copies on other displays.
+    calendar_state: Arc<Mutex<CalendarState>>,
     usage: Option<UsageMonitor>,
     /// Where each provider sits in the closed island, as screen x.
     usage_anchors: Vec<(Provider, i32)>,
@@ -1373,7 +1388,15 @@ impl MenuBar {
         auto_hide: bool,
         widgets: MenuBarWidgets,
     ) -> Result<Self> {
-        Self::new(gfx, usage_enabled, media_enabled, auto_hide, widgets, None)
+        Self::new(
+            gfx,
+            usage_enabled,
+            media_enabled,
+            auto_hide,
+            widgets,
+            None,
+            Arc::new(Mutex::new(CalendarState::today())),
+        )
     }
 
     /// A copy of the bar for `display`: its own window and reserved strip,
@@ -1383,12 +1406,21 @@ impl MenuBar {
         display: RECT,
         auto_hide: bool,
         widgets: MenuBarWidgets,
+        calendar_state: Arc<Mutex<CalendarState>>,
     ) -> Result<Self> {
         let mirror = Mirror {
             display,
             source: None,
         };
-        Self::new(gfx, false, false, auto_hide, widgets, Some(mirror))
+        Self::new(
+            gfx,
+            false,
+            false,
+            auto_hide,
+            widgets,
+            Some(mirror),
+            calendar_state,
+        )
     }
 
     fn new(
@@ -1398,6 +1430,7 @@ impl MenuBar {
         auto_hide: bool,
         widgets: MenuBarWidgets,
         mirror: Option<Mirror>,
+        calendar_state: Arc<Mutex<CalendarState>>,
     ) -> Result<Self> {
         let primary = mirror.is_none();
         let (class, procedure) = if primary {
@@ -1492,6 +1525,7 @@ impl MenuBar {
             },
             widgets,
             clock_target: None,
+            calendar_state,
             usage: usage_enabled.then(|| UsageMonitor::new(hwnd.0 as isize, USAGE_CHANGED)),
             usage_anchors: Vec::new(),
             cue: None,
@@ -1521,11 +1555,13 @@ impl MenuBar {
             walk_span: Span::default(),
             island_hits: Vec::new(),
             outside_click_hook: None,
+
             keyboard: None,
             bluetooth: primary
                 .then(|| bluetooth::Monitor::new(hwnd.0 as isize, BLUETOOTH_CHANGED).ok())
                 .flatten(),
             volume_row_span: Span::default(),
+            calendar_row_span: Span::default(),
             _network: primary
                 .then(|| NetworkWatch::new(hwnd.0 as isize, STATUS_CHANGED))
                 .flatten(),
@@ -1669,7 +1705,13 @@ impl MenuBar {
             }) {
                 continue;
             }
-            let mut bar = Self::create_mirror(gfx, display, self.hide_setting, self.widgets)?;
+            let mut bar = Self::create_mirror(
+                gfx,
+                display,
+                self.hide_setting,
+                self.widgets,
+                Arc::clone(&self.calendar_state),
+            )?;
             bar.set_smart_hide(self.smart)?;
             bar.set_clock_target(self.clock_target.as_deref());
             bar.visible = self.visible;
@@ -2192,6 +2234,9 @@ impl MenuBar {
             // Opened from the speaker, not the island: resting on it, or above
             // the slider, keeps it open; moving along the bar closes it.
             self.volume_row_span
+        } else if self.panel == Some(Island::Calendar) {
+            // Opened from the clock: same rule as the volume slider.
+            self.calendar_row_span
         } else {
             self.triggers_span
         };
@@ -2557,6 +2602,11 @@ impl MenuBar {
                     self.scroll_usage(f32::from(direction) * 72.0)?;
                     return Ok(());
                 }
+                IslandAction::Calendar(CalendarAction::Notifications) => {
+                    self.panel = None;
+                    launcher::open_notifications();
+                }
+                IslandAction::Calendar(action) => self.handle_calendar_action(action),
             }
             self.refresh(gfx)?;
             if matches!(action, IslandAction::Toggle(Island::Music)) && self.mirror.is_none() {
@@ -2569,6 +2619,7 @@ impl MenuBar {
         }
         // A second click on the speaker closes its slider, as macOS does.
         let volume_was_open = self.panel == Some(Island::Volume);
+        let calendar_was_open = self.panel == Some(Island::Calendar);
         self.dismiss_island(gfx)?;
         let hit = self
             .zones
@@ -2590,12 +2641,18 @@ impl MenuBar {
             Some(Action::AccessoryIndicator) => {}
             Some(Action::QuickSettings) => launcher::open_quick_settings(),
             Some(Action::Notifications) => launcher::open_notifications(),
-            Some(Action::Clock) => match &self.clock_target {
-                // A target that no longer opens (an uninstalled app) falls
-                // back to what the clock always opened.
-                Some(target) if launcher::open(target).is_ok() => {}
-                _ => launcher::open_notifications(),
-            },
+            Some(Action::Clock) => {
+                // A custom target keeps priority; one that no longer opens (an
+                // uninstalled app) falls back to the built-in calendar. A
+                // second click on the clock closes the calendar.
+                let opened = self
+                    .clock_target
+                    .as_deref()
+                    .is_some_and(|target| launcher::open(target).is_ok());
+                if !opened && !calendar_was_open {
+                    self.open_calendar_panel(gfx)?;
+                }
+            }
             Some(Action::Power) => launcher::open_power_settings(),
             Some(Action::Network) => launcher::open_network_list(),
             // Without an output device there is nothing to slide: Windows'
@@ -2650,14 +2707,17 @@ impl MenuBar {
 
     /// Redraws the bar if anything it shows has changed.
     pub fn refresh(&mut self, gfx: &Gfx) -> Result<()> {
-        if let Some(mirror) = &self.mirror {
-            return match mirror.source.clone() {
-                Some(mut look) => {
-                    look.panel = self.panel;
-                    self.apply_look(gfx, look)
-                }
-                None => Ok(()),
+        if self.mirror.is_some() {
+            let Some(mut look) = self
+                .mirror
+                .as_ref()
+                .and_then(|mirror| mirror.source.clone())
+            else {
+                return Ok(());
             };
+            look.panel = self.panel;
+            look.calendar = self.calendar_view();
+            return self.apply_look(gfx, look);
         }
         let Some(monitor) = system::primary_monitor() else {
             return Ok(());
@@ -2719,6 +2779,7 @@ impl MenuBar {
             panel: self.panel,
             usage_refreshing: self.usage.as_ref().is_some_and(UsageMonitor::is_refreshing),
             track,
+            calendar: self.calendar_view(),
         };
         self.apply_look(gfx, look)
     }
@@ -3237,6 +3298,7 @@ impl MenuBar {
             items.push((symbol(&[(glyph::WIDGETS, 1.0)])?, Action::Widgets));
         }
         let mut speaker = None;
+        let mut clock = None;
         for (index, (item, action)) in items.iter().enumerate() {
             let zone_right = right;
             if let Some((_, label)) = battery_label
@@ -3252,6 +3314,8 @@ impl MenuBar {
             place(&layers, item, left)?;
             if *action == Action::Sound {
                 speaker = Some((left, left + item.width));
+            } else if *action == Action::Clock {
+                clock = Some((left, left + item.width));
             }
             // The battery icon and its percentage form one control.
             // Accessory readings are passive status indicators, not controls.
@@ -3267,6 +3331,7 @@ impl MenuBar {
         self.usage_viewport = None;
         self.triggers_span = Span::default();
         self.panel_span = Span::default();
+        self.calendar_row_span = Span::default();
         self.draw_island(gfx, look, &layers, width, height, left_end, right)?;
         // The free stretches either side of the island, or the whole middle
         // without one: the widest, kept clear of the items, is the mascot's.
@@ -3311,9 +3376,37 @@ impl MenuBar {
                 right: span.right.max(right),
             };
         }
+        let clock_zone = clock.filter(|_| look.panel == Some(Island::Calendar));
+        if let Some((clock_left, clock_right)) = clock_zone {
+            let span = calendar_span_under(
+                Span {
+                    left: clock_left,
+                    right: clock_right,
+                },
+                width,
+                look.scale,
+            );
+            let geometry = IslandGeometry::new(span, height + px(PANEL_GAP), look);
+            let height = px(look.panel_height());
+            let content = popup_surface(
+                gfx,
+                look.popup_theme(),
+                &layers,
+                geometry,
+                height,
+                px(PANEL_RADIUS),
+            )?;
+            self.draw_calendar_panel(gfx, &content, geometry, look)?;
+            self.panel_span = span;
+            self.calendar_row_span = Span {
+                left: span.left.min(clock_left),
+                right: span.right.max(clock_right),
+            };
+        }
         // While the slider is open, a click on the speaker reaches the bar
         // (to close it) instead of dismissing it first from the hook.
         let (speaker_left, speaker_right) = speaker_zone.unwrap_or_default();
+        let (clock_left, clock_right) = clock_zone.unwrap_or_default();
         if let Some(drag) = self.volume_drag {
             let new_span = self.island_hits.iter().find_map(|hit| match hit.action {
                 IslandAction::Volume(span) => Some(span),
@@ -3362,6 +3455,7 @@ impl MenuBar {
                 panel: span(self.panel_span.left, self.panel_span.right),
                 panel_bottom: screen.top + clickable_height as i32,
                 speaker: span(speaker_left, speaker_right),
+                clock: span(clock_left, clock_right),
             }),
         );
         self.place()
@@ -3512,7 +3606,7 @@ impl MenuBar {
                         }
                     }
                 }
-                Island::Volume => {}
+                Island::Volume | Island::Calendar => {}
                 Island::Usage => {
                     let anchors = match style {
                         IslandStyle::Notch => {
@@ -3532,6 +3626,7 @@ impl MenuBar {
                 Island::Music => (span.left, divider.unwrap_or(span.right)),
                 Island::Usage => (divider.unwrap_or(span.left), span.right),
                 Island::Volume => (span.left, span.right),
+                Island::Calendar => (span.left, span.right),
             };
             self.island_hits.push(IslandHit {
                 bounds: (left, 0.0, right, bar_height),
@@ -3543,6 +3638,7 @@ impl MenuBar {
             let desired = px(match kind {
                 Island::Music => 360.0,
                 Island::Usage | Island::Volume => ISLAND_EXPANDED_WIDTH,
+                Island::Calendar => 0.0,
             });
             self.panel_span = match style {
                 IslandStyle::Notch => panel_span(span, width, desired),
@@ -3584,7 +3680,7 @@ impl MenuBar {
                 Island::Usage => {
                     self.draw_usage_panel(gfx, &content, geometry, height, look, &providers)?
                 }
-                Island::Volume => {}
+                Island::Volume | Island::Calendar => {}
             }
         }
         Ok(())
@@ -4495,6 +4591,21 @@ fn volume_span_under(center: f32, width: f32, scale: f32) -> Span {
     }
 }
 
+/// The calendar popup centred under the clock and kept inside the screen.
+fn calendar_span_under(clock: Span, width: f32, scale: f32) -> Span {
+    let px = |value: f32| (value * scale).round();
+    let margin = px(8.0);
+    let panel_width = px(calendar::CALENDAR_WIDTH).min((width - 2.0 * margin).max(0.0));
+    let center = (clock.left + clock.right) / 2.0;
+    let left = (center - panel_width / 2.0)
+        .clamp(margin, (width - margin - panel_width).max(margin))
+        .round();
+    Span {
+        left,
+        right: left + panel_width,
+    }
+}
+
 /// Prefer the player's right edge, then its left. On narrow displays reserve
 /// space for the capsule instead of covering the progress or playback buttons.
 fn volume_popover_layout(panel: Span, width: f32, scale: f32) -> (Span, Span) {
@@ -4604,6 +4715,8 @@ fn available_panel(open: Option<Island>, music: bool, usage: bool, volume: bool)
         Island::Music => music,
         Island::Usage => usage,
         Island::Volume => volume,
+        // The calendar depends on nothing the watchers report.
+        Island::Calendar => true,
     })
 }
 
@@ -5423,6 +5536,7 @@ mod island_tests {
             panel: (650, 1250),
             panel_bottom: 400,
             speaker: (0, 0),
+            clock: (0, 0),
         };
         let monitor = HitZones {
             bar_top: 0,
@@ -5431,6 +5545,7 @@ mod island_tests {
             panel: (2600, 3100),
             panel_bottom: 330,
             speaker: (3600, 3620),
+            clock: (3650, 3720),
         };
         set_hit_zones(1, Some(laptop));
         set_hit_zones(2, Some(monitor));
@@ -5441,6 +5556,8 @@ mod island_tests {
         assert!(!hit_zones(1).keeps(at(2800, 10)));
         assert!(hit_zones(2).keeps(at(2800, 200)));
         assert!(hit_zones(2).keeps(at(3610, 10)));
+        // A click on the clock while its calendar is open reaches the clock.
+        assert!(hit_zones(2).keeps(at(3680, 10)));
         assert!(!hit_zones(2).keeps(at(2800, 340)));
         // Below a bar and beside its popup, the pointer goes through.
         assert!(hit_zones(2).passes(2000, 30));
@@ -7237,6 +7354,31 @@ mod island_tests {
             available_panel(Some(Island::Volume), false, false, true),
             Some(Island::Volume)
         );
+        // The calendar does not depend on the music, usage or volume readers.
+        assert_eq!(
+            available_panel(Some(Island::Calendar), false, false, false),
+            Some(Island::Calendar)
+        );
+    }
+
+    #[test]
+    fn calendar_popup_centres_under_the_clock_and_stays_on_screen() {
+        let clock = Span {
+            left: 300.0,
+            right: 400.0,
+        };
+        let centered = calendar_span_under(clock, 1920.0, 1.0);
+        assert_eq!(centered.width(), calendar::CALENDAR_WIDTH);
+        assert_eq!((centered.left + centered.right) / 2.0, 350.0);
+
+        let edge = Span {
+            left: 1750.0,
+            right: 1860.0,
+        };
+        let kept = calendar_span_under(edge, 1920.0, 1.0);
+        assert_eq!(kept.width(), calendar::CALENDAR_WIDTH);
+        assert!(kept.left >= 8.0 && kept.right <= 1920.0 - 8.0);
+        assert!(kept.left < edge.left);
     }
 
     #[test]

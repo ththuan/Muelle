@@ -49,4 +49,12 @@ pub(super) const TEXT: Strings = Strings {
     remove_from_dock: "&Remove from Dock",
     find_app: "&Find App…",
     find_app_hint: "Type an app name",
+    calendar_today: "Today",
+    calendar_notifications: "Notifications",
+    calendar_lunar: "Lunar",
+    calendar_leap: "leap",
+    calendar_day: "Day",
+    calendar_month: "Month",
+    calendar_year: "Year",
+    calendar_weekdays: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
 };

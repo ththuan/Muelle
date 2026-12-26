@@ -83,7 +83,7 @@
   "menuBarNotifications": "Botón de notificaciones",
   "menuBarNotificationsHint": "Abre el centro de notificaciones de Windows.",
   "clockTarget": "El reloj abre",
-  "clockTargetDefault": "Notificaciones y calendario.",
+  "clockTargetDefault": "Calendario y calendario lunar.",
   "clockTargetChoose": "Elegir…",
   "clockTargetReset": "Usar el predeterminado",
   "clockTargetApps": "Aplicaciones y accesos directos",

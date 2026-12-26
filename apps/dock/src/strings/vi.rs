@@ -49,4 +49,12 @@ pub(super) const TEXT: Strings = Strings {
     remove_from_dock: "&Gỡ khỏi Dock",
     find_app: "Tìm &ứng dụng…",
     find_app_hint: "Nhập tên ứng dụng",
+    calendar_today: "Hôm nay",
+    calendar_notifications: "Thông báo",
+    calendar_lunar: "Âm lịch",
+    calendar_leap: "nhuận",
+    calendar_day: "Ngày",
+    calendar_month: "Tháng",
+    calendar_year: "Năm",
+    calendar_weekdays: ["T2", "T3", "T4", "T5", "T6", "T7", "CN"],
 };

@@ -49,4 +49,12 @@ pub(super) const TEXT: Strings = Strings {
     jump_tasks: "কাজ",
     find_app: "&Find App…",
     find_app_hint: "Type an app name",
+    calendar_today: "আজ",
+    calendar_notifications: "বিজ্ঞপ্তি",
+    calendar_lunar: "চান্দ্র",
+    calendar_leap: "অধিবর্ষ",
+    calendar_day: "দিন",
+    calendar_month: "মাস",
+    calendar_year: "বছর",
+    calendar_weekdays: ["সোম", "মঙ্গল", "বুধ", "বৃহস্পতি", "শুক্র", "শনি", "রবি"],
 };

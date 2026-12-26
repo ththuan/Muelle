@@ -66,6 +66,15 @@ pub struct Strings {
     pub jump_frequent: &'static str,
     pub jump_recent: &'static str,
     pub jump_tasks: &'static str,
+    pub calendar_today: &'static str,
+    pub calendar_notifications: &'static str,
+    pub calendar_lunar: &'static str,
+    pub calendar_leap: &'static str,
+    pub calendar_day: &'static str,
+    pub calendar_month: &'static str,
+    pub calendar_year: &'static str,
+    /// Weekday initials, Monday through Sunday.
+    pub calendar_weekdays: [&'static str; 7],
 }
 
 /// 0 = not chosen yet (follow Windows). Nonzero values identify static catalogs.

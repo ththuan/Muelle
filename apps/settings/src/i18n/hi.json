@@ -83,7 +83,7 @@
   "menuBarNotifications": "सूचना बटन",
   "menuBarNotificationsHint": "Windows सूचना केंद्र खोलता है।",
   "clockTarget": "घड़ी पर क्लिक करने से खुलता है",
-  "clockTargetDefault": "सूचनाएँ और कैलेंडर।",
+  "clockTargetDefault": "कैलेंडर और चंद्र कैलेंडर।",
   "clockTargetChoose": "चुनें…",
   "clockTargetReset": "डिफ़ॉल्ट उपयोग करें",
   "clockTargetApps": "ऐप और शॉर्टकट",

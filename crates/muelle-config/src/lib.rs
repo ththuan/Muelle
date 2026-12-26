@@ -107,12 +107,13 @@ pub struct Config {
     pub menu_bar_island_style: IslandStyle,
     /// A bell at the right end of the menu bar that opens the Windows
     /// notification center (issue #55). Off by default, so the bar looks as
-    /// it always did; the clock opens notifications either way unless
-    /// `menu_bar_clock_target` says otherwise.
+    /// it always did. Notifications are also one button in the clock's
+    /// calendar popup unless `menu_bar_clock_target` says otherwise.
     pub menu_bar_notifications: bool,
     /// What clicking the clock opens: an app, a shortcut, a document or a URI
-    /// (e.g. the Clock app or a calendar). `None` keeps the notification
-    /// center and calendar, as on the Windows taskbar.
+    /// (e.g. the Clock app or another calendar). `None` opens the built-in
+    /// perpetual calendar (with Vietnamese lunar dates and Can Chi) under the
+    /// clock.
     pub menu_bar_clock_target: Option<String>,
     /// CPU, memory and network speed in the menu bar (issue #64). Off by
     /// default: off, nothing is sampled; on, every 2 s only while the bar
@@ -137,9 +138,9 @@ pub struct Config {
     pub weather_city: Option<WeatherCity>,
     /// The dot under apps that have windows open.
     pub show_indicators: bool,
-    /// Unpinned apps appear in the Dock while they are open. Off by default:
-    /// the Dock shows the apps the user pinned, as on macOS, and an app is
-    /// added only when the user asks for it (Settings → Dock → Add apps).
+    /// Retired: unpinned apps always appear in the Dock while they are open.
+    /// Kept so older files still load and the Settings shape stays compatible;
+    /// it is ignored.
     pub show_open_apps: bool,
     /// Retired: closed apps never return to the Dock. Kept so older files
     /// still load and the Settings shape stays compatible; it is ignored.
@@ -1446,7 +1447,7 @@ mod tests {
     }
 
     #[test]
-    fn the_clock_opens_notifications_and_the_bell_is_off_unless_chosen()
+    fn the_clock_defaults_to_the_builtin_calendar_and_the_bell_is_off_unless_chosen()
     -> Result<(), serde_json::Error> {
         let older: Config = serde_json::from_str(r#"{"iconSize":56}"#)?;
         assert!(!older.menu_bar_notifications);

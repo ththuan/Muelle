@@ -5,6 +5,7 @@ pub mod bounce;
 pub mod frame;
 pub mod genie;
 pub mod layout;
+pub mod lunar;
 pub mod magnify;
 pub mod preview;
 pub mod roster;

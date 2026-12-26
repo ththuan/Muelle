@@ -104,7 +104,7 @@
   "menuBarNotifications": "Notifications button",
   "menuBarNotificationsHint": "Opens the Windows notification center.",
   "clockTarget": "Clock opens",
-  "clockTargetDefault": "Notifications and calendar.",
+  "clockTargetDefault": "Calendar and lunar calendar.",
   "clockTargetChoose": "Choose…",
   "clockTargetReset": "Use default",
   "clockTargetApps": "Apps and shortcuts",

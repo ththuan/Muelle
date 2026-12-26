@@ -83,7 +83,7 @@
   "menuBarNotifications": "通知按钮",
   "menuBarNotificationsHint": "打开 Windows 通知中心。",
   "clockTarget": "点击时钟打开",
-  "clockTargetDefault": "通知和日历。",
+  "clockTargetDefault": "日历和农历。",
   "clockTargetChoose": "选择…",
   "clockTargetReset": "恢复默认",
   "clockTargetApps": "应用和快捷方式",

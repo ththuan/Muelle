@@ -83,7 +83,7 @@
   "menuBarNotifications": "বিজ্ঞপ্তি বোতাম",
   "menuBarNotificationsHint": "Windows বিজ্ঞপ্তি কেন্দ্র খোলে।",
   "clockTarget": "ঘড়িতে ক্লিক করলে খোলে",
-  "clockTargetDefault": "বিজ্ঞপ্তি ও ক্যালেন্ডার।",
+  "clockTargetDefault": "ক্যালেন্ডার ও চান্দ্র ক্যালেন্ডার।",
   "clockTargetChoose": "বেছে নিন…",
   "clockTargetReset": "ডিফল্ট ব্যবহার করুন",
   "clockTargetApps": "অ্যাপ ও শর্টকাট",

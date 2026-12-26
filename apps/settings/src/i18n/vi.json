@@ -104,7 +104,7 @@
   "menuBarNotifications": "Nút thông báo",
   "menuBarNotificationsHint": "Mở trung tâm thông báo Windows.",
   "clockTarget": "Đồng hồ mở",
-  "clockTargetDefault": "Thông báo và lịch.",
+  "clockTargetDefault": "Lịch và lịch vạn niên.",
   "clockTargetChoose": "Chọn…",
   "clockTargetReset": "Dùng mặc định",
   "clockTargetApps": "Ứng dụng và lối tắt",
