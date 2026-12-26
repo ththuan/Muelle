@@ -56,5 +56,13 @@ pub(super) const TEXT: Strings = Strings {
     calendar_day: "يوم",
     calendar_month: "شهر",
     calendar_year: "سنة",
-    calendar_weekdays: ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"],
+    calendar_weekdays: [
+        "الاثنين",
+        "الثلاثاء",
+        "الأربعاء",
+        "الخميس",
+        "الجمعة",
+        "السبت",
+        "الأحد",
+    ],
 };

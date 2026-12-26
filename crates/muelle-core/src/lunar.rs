@@ -48,10 +48,7 @@ pub fn julian_day(day: u32, month: u32, year: i32) -> i64 {
     let a = floor((14.0 - mm) / 12.0);
     let y = yy + 4800.0 - a;
     let m = mm + 12.0 * a - 3.0;
-    let mut jd = dd
-        + floor((153.0 * m + 2.0) / 5.0)
-        + 365.0 * y
-        + floor(y / 4.0)
+    let mut jd = dd + floor((153.0 * m + 2.0) / 5.0) + 365.0 * y + floor(y / 4.0)
         - floor(y / 100.0)
         + floor(y / 400.0)
         - 32045.0;
@@ -308,12 +305,7 @@ mod tests {
 
     #[test]
     fn converts_tet_dates() {
-        for (day, month, year) in [
-            (10, 2, 2024),
-            (22, 1, 2023),
-            (29, 1, 2025),
-            (17, 2, 2026),
-        ] {
+        for (day, month, year) in [(10, 2, 2024), (22, 1, 2023), (29, 1, 2025), (17, 2, 2026)] {
             assert_eq!(
                 solar_to_lunar(day, month, year),
                 LunarDate {

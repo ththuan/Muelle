@@ -291,10 +291,7 @@ impl MenuBar {
                 IslandAction::Calendar(action),
             ));
         }
-        let title = format!(
-            "{} {}/{}",
-            text.calendar_month, view.month, view.year
-        );
+        let title = format!("{} {}/{}", text.calendar_month, view.month, view.year);
         let title_max = (nav_left - px(8.0) - pad).max(px(40.0));
         let title_label = gfx.text_brush_fitted(&title, scale, 15.0, true, ink, title_max)?;
         add_visual(
@@ -376,11 +373,7 @@ impl MenuBar {
             }
             let solar_ink = if is_selected { Ink::Light } else { ink };
             let lunar_ink = if is_selected { Ink::Light } else { ink };
-            let solar_opacity = if in_month || is_selected {
-                1.0
-            } else {
-                0.38
-            };
+            let solar_opacity = if in_month || is_selected { 1.0 } else { 0.38 };
             let lunar_opacity = if is_selected {
                 0.9
             } else if in_month {
@@ -589,7 +582,10 @@ mod tests {
         state.shift_month(-1);
         assert_eq!((state.year, state.month, state.selected_day), (2024, 1, 29));
         state.shift_month(-1);
-        assert_eq!((state.year, state.month, state.selected_day), (2023, 12, 29));
+        assert_eq!(
+            (state.year, state.month, state.selected_day),
+            (2023, 12, 29)
+        );
         state.select(2024, 2, 31);
         assert_eq!((state.year, state.month, state.selected_day), (2024, 2, 29));
         state.select(2024, 12, 1);
