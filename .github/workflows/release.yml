@@ -4,6 +4,7 @@ name: Release
 # signed installer and attach it to a draft release. Review the draft on GitHub
 # and publish it by hand: only published releases reach the website download
 # link and the in-app updater.
+# Matching tags with a suffix build an unsigned installer artifact only.
 on:
   push:
     tags: ['v*']
@@ -68,8 +69,8 @@ jobs:
       - name: Build installer
         shell: pwsh
         env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ env.SIGNING_MODE != 'Test' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ env.SIGNING_MODE != 'Test' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ env.SIGNING_MODE != 'Test' && env.SIGNING_MODE != 'Variant' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ env.SIGNING_MODE != 'Test' && env.SIGNING_MODE != 'Variant' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
         run: |
           ./scripts/build-installer.ps1
           foreach ($name in @('muelle.pdb', 'muelle_settings.pdb')) {
@@ -88,6 +89,14 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
+      - name: Retain variant installer
+        if: env.SIGNING_MODE == 'Variant'
+        uses: actions/upload-artifact@v7
+        with:
+          name: installer-${{ github.ref_name }}
+          path: target/release/bundle/nsis/Muelle_${{ env.VERSION }}_x64-setup.exe
+          if-no-files-found: error
+
       # Windows code signing through SignPath Foundation (FIRMA-DE-CODIGO.md).
       # Tag pushes without SignPath remain unsigned, as before. Manual runs
       # are isolated test builds; configured tags require production. Two requests,
@@ -95,7 +104,7 @@ jobs:
       # installer rebuilt around them. The installer must be signed before the
       # updater signature (.sig) is made, or the updater rejects it.
       - name: Collect the programs to sign
-        if: env.SIGNING_MODE != 'Unsigned'
+        if: env.SIGNING_MODE != 'Unsigned' && env.SIGNING_MODE != 'Variant'
         shell: pwsh
         run: |
           ./scripts/Assert-SigningMetadata.ps1 -Version $env:VERSION `
@@ -105,7 +114,7 @@ jobs:
           Copy-Item apps/settings/src-tauri/binaries/muelle-x86_64-pc-windows-msvc.exe sign/binaries/muelle.exe
 
       - name: Upload the programs to sign
-        if: env.SIGNING_MODE != 'Unsigned'
+        if: env.SIGNING_MODE != 'Unsigned' && env.SIGNING_MODE != 'Variant'
         id: unsigned-binaries
         uses: actions/upload-artifact@v7
         with:
@@ -113,7 +122,7 @@ jobs:
           path: sign/binaries
 
       - name: Sign the programs
-        if: env.SIGNING_MODE != 'Unsigned'
+        if: env.SIGNING_MODE != 'Unsigned' && env.SIGNING_MODE != 'Variant'
         uses: signpath/github-action-submit-signing-request@v3
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
@@ -130,7 +139,7 @@ jobs:
           output-artifact-directory: sign/binaries-signed
 
       - name: Verify both signed programs
-        if: env.SIGNING_MODE != 'Unsigned'
+        if: env.SIGNING_MODE != 'Unsigned' && env.SIGNING_MODE != 'Variant'
         timeout-minutes: 5
         shell: pwsh
         env:
@@ -144,7 +153,7 @@ jobs:
       # from the first build, so bundling again keeps the signature intact
       # (checked locally with a test certificate).
       - name: Rebuild the installer around the signed programs
-        if: env.SIGNING_MODE != 'Unsigned'
+        if: env.SIGNING_MODE != 'Unsigned' && env.SIGNING_MODE != 'Variant'
         timeout-minutes: 10
         shell: pwsh
         env:
@@ -166,7 +175,7 @@ jobs:
           Copy-Item "target/release/bundle/nsis/Muelle_${env:VERSION}_x64-setup.exe" sign/installer/Muelle-Setup.exe
 
       - name: Upload the installer to sign
-        if: env.SIGNING_MODE != 'Unsigned'
+        if: env.SIGNING_MODE != 'Unsigned' && env.SIGNING_MODE != 'Variant'
         id: unsigned-installer
         uses: actions/upload-artifact@v7
         with:
@@ -174,7 +183,7 @@ jobs:
           path: sign/installer
 
       - name: Sign the installer
-        if: env.SIGNING_MODE != 'Unsigned'
+        if: env.SIGNING_MODE != 'Unsigned' && env.SIGNING_MODE != 'Variant'
         uses: signpath/github-action-submit-signing-request@v3
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
@@ -190,7 +199,7 @@ jobs:
           output-artifact-directory: sign/installer-signed
 
       - name: Verify and use the signed installer
-        if: env.SIGNING_MODE != 'Unsigned'
+        if: env.SIGNING_MODE != 'Unsigned' && env.SIGNING_MODE != 'Variant'
         timeout-minutes: 5
         shell: pwsh
         env:
@@ -215,7 +224,7 @@ jobs:
           Pop-Location
 
       - name: Keep signing artifacts and diagnostics
-        if: always() && env.SIGNING_MODE != '' && env.SIGNING_MODE != 'Unsigned'
+        if: always() && env.SIGNING_MODE != '' && env.SIGNING_MODE != 'Unsigned' && env.SIGNING_MODE != 'Variant'
         uses: actions/upload-artifact@v7
         with:
           name: signpath-${{ env.SIGNING_MODE }}-${{ env.VERSION }}
@@ -237,13 +246,13 @@ jobs:
           '@ >> $env:GITHUB_STEP_SUMMARY
 
       - name: Update Defender definitions for release analysis
-        if: env.SIGNING_MODE != 'Test'
+        if: env.SIGNING_MODE != 'Test' && env.SIGNING_MODE != 'Variant'
         timeout-minutes: 5
         shell: pwsh
         run: Update-MpSignature -ErrorAction Stop
 
       - name: Analyze the final release files with Microsoft Defender
-        if: env.SIGNING_MODE != 'Test'
+        if: env.SIGNING_MODE != 'Test' && env.SIGNING_MODE != 'Variant'
         timeout-minutes: 10
         shell: pwsh
         run: |
@@ -253,7 +262,7 @@ jobs:
             -DownloadSource "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:GITHUB_REF_NAME/Muelle_${env:VERSION}_x64-setup.exe"
 
       - name: Keep antivirus verification evidence
-        if: always() && env.SIGNING_MODE != '' && env.SIGNING_MODE != 'Test'
+        if: always() && env.SIGNING_MODE != '' && env.SIGNING_MODE != 'Test' && env.SIGNING_MODE != 'Variant'
         uses: actions/upload-artifact@v7
         with:
           name: antivirus-${{ env.VERSION }}
@@ -264,7 +273,7 @@ jobs:
       # latest.json is what the in-app updater reads; Muelle-Setup.exe is a
       # stable name for the website's "latest" download link.
       - name: Prepare release files
-        if: env.SIGNING_MODE != 'Test'
+        if: env.SIGNING_MODE != 'Test' && env.SIGNING_MODE != 'Variant'
         shell: pwsh
         run: |
           $nsis = 'target/release/bundle/nsis'
@@ -299,7 +308,7 @@ jobs:
           $section | Set-Content -Encoding utf8NoBOM notes.md
 
       - name: Create draft release
-        if: env.SIGNING_MODE != 'Test'
+        if: env.SIGNING_MODE != 'Test' && env.SIGNING_MODE != 'Variant'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}

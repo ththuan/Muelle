@@ -15,6 +15,9 @@ if ($Version -cnotmatch '\A(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)\z') {
     throw 'A stable workspace version is required.'
 }
 if ($EventName -eq 'push' -and $RefName -cne "v$Version") {
+    if ($RefName -cmatch ("\Av" + [regex]::Escape($Version) + '-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*\z')) {
+        return [pscustomobject]@{ Mode = 'Variant'; Policy = ''; Version = $Version }
+    }
     throw "Tag $RefName does not match the workspace version $Version"
 }
 if ($EventName -eq 'push' -and -not $Organization.Trim()) {
