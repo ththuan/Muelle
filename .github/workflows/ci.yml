@@ -5,6 +5,7 @@ on:
     branches: [main]
   pull_request:
   workflow_call:
+  workflow_dispatch:
 
 jobs:
   check:
@@ -50,5 +51,27 @@ jobs:
           pnpm build
 
       - run: cargo fmt --all --check
-      - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo test --workspace
+      - name: Run cargo clippy
+        shell: pwsh
+        run: |
+          cargo clippy --workspace --all-targets -- -D warnings 2>&1 | Tee-Object -FilePath clippy.log
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Keep clippy diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: clippy-log
+          path: clippy.log
+          if-no-files-found: ignore
+      - name: Run cargo test
+        shell: pwsh
+        run: |
+          cargo test --workspace 2>&1 | Tee-Object -FilePath test.log
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Keep test diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-log
+          path: test.log
+          if-no-files-found: ignore
