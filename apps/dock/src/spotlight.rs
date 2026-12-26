@@ -244,8 +244,11 @@ fn create_window() -> windows::core::Result<HWND> {
             filtered: Vec::new(),
             scanned_at: None,
         });
-        SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(state) as isize);
-        let state = state_of(hwnd).expect("state just stored");
+        let state = Box::into_raw(state);
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, state as isize);
+        // SAFETY: `state` was just allocated and stored on this window; it is
+        // only freed when the window is destroyed.
+        let state = unsafe { &mut *state };
         let old = SetWindowLongPtrW(edit, GWLP_WNDPROC, edit_proc as *const () as isize);
         state.edit_original = old;
         let cue = HSTRING::from(crate::strings::text().find_app_hint);

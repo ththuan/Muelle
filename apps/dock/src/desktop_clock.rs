@@ -764,14 +764,16 @@ mod tests {
 
     #[test]
     fn the_clock_settings_reflect_the_saved_preferences() {
-        let mut config = muelle_config::Config::default();
-        config.desktop_clock_weekday = false;
-        config.desktop_clock_24_hour = false;
-        config.desktop_clock_seconds = true;
-        config.desktop_clock_font_size = 80;
-        config.desktop_clock_opacity = 55;
-        config.desktop_clock_offset_x = 12;
-        config.desktop_clock_offset_y = -8;
+        let config = muelle_config::Config {
+            desktop_clock_weekday: false,
+            desktop_clock_24_hour: false,
+            desktop_clock_seconds: true,
+            desktop_clock_font_size: 80,
+            desktop_clock_opacity: 55,
+            desktop_clock_offset_x: 12,
+            desktop_clock_offset_y: -8,
+            ..Default::default()
+        };
         let settings = ClockSettings::from_config(&config, Some("27°C".into()));
         assert!(!settings.weekday);
         assert!(!settings.format_24_hour);
@@ -785,10 +787,12 @@ mod tests {
 
     #[test]
     fn out_of_range_clock_preferences_are_clamped_on_load() {
-        let mut config = muelle_config::Config::default();
-        config.desktop_clock_font_size = 500;
-        config.desktop_clock_opacity = 1;
-        config.desktop_clock_offset_x = 99_999;
+        let config = muelle_config::Config {
+            desktop_clock_font_size: 500,
+            desktop_clock_opacity: 1,
+            desktop_clock_offset_x: 99_999,
+            ..Default::default()
+        };
         let config = config.sanitized();
         assert_eq!(
             config.desktop_clock_font_size,

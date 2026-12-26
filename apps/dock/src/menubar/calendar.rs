@@ -310,7 +310,7 @@ impl MenuBar {
             centered_text(
                 gfx,
                 content,
-                *label,
+                label,
                 center_x,
                 px(WEEKDAY_TOP),
                 scale,
