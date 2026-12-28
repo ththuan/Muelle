@@ -95,6 +95,10 @@ try {
     }
     Write-Host 'PASS: unattended modes and clean-machine runtime dependencies are declared'
     Assert-Rejected 'tag injection' { & $prepare -Tag 'v0.1.16; whoami' -OutputRoot $root } 'Tag must be*'
+    Assert-Rejected 'suffixed fork tag' { & $prepare -Tag 'v0.1.29-vi10' -OutputRoot $root } 'Tag must be*'
+    $state.fixture.tag_name = 'v0.1.29-vi10'
+    Assert-Rejected 'suffixed release marked stable' { & $prepare -OutputRoot $root } 'Only published stable releases*'
+    $state.fixture.tag_name = 'v0.1.16'
     $state.fixture.prerelease = $true
     Assert-Rejected 'prerelease' { & $prepare -OutputRoot $root } 'Only published stable releases*'
     $state.fixture.prerelease = $false
