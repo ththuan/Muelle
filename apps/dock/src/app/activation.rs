@@ -648,8 +648,9 @@ impl App {
     }
 
     /// The hidden taskbar got the focus (see `taskbar::is_hidden`): it goes
-    /// to the window in front instead, or to the desktop when none is left,
-    /// so that no tooltip of the invisible taskbar shows (issue #48).
+    /// back to the window that had it before, or to the desktop when that
+    /// window is gone, so that no tooltip of the invisible taskbar shows
+    /// (issue #48) and no unrelated background app is brought forward.
     pub(super) fn leave_hidden_taskbar(&mut self) -> Result<()> {
         // WinEvent delivery is asynchronous; a newer app activation wins.
         if !muelle_shell::taskbar::is_hidden(HWND(tracker::foreground_window() as *mut _))
@@ -657,10 +658,13 @@ impl App {
         {
             return Ok(());
         }
+        let previous = LAST_FRONT.load(Ordering::Relaxed);
         muelle_shell::taskbar::dismiss_hidden_tooltips();
         self.on_foreground_changed()?;
-        let windows: Vec<isize> = self.windows.iter().map(|window| window.hwnd).collect();
-        launcher::focus_front_or_desktop(&windows);
+        launcher::restore_focus_or_desktop(previous);
+        muelle_shell::log::line(
+            "la barra de tareas oculta recibió el foco; se devuelve a la ventana anterior o al escritorio",
+        );
         Ok(())
     }
 

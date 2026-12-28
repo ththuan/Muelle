@@ -375,25 +375,30 @@ pub fn opening_hidden_icons() -> bool {
     OPENING_HIDDEN_ICONS.load(Ordering::Relaxed)
 }
 
-/// Gives the focus to the first of `windows` (front to back) that is on
-/// screen, or to the desktop when none is, as a click on it would.
-pub fn focus_front_or_desktop(windows: &[isize]) {
+/// Gives the focus back to `previous` when it is still a usable app window,
+/// or to the desktop otherwise. Never activates a different app: the hidden
+/// taskbar taking the focus must not bring forward whichever background app
+/// happens to be next in z-order.
+pub fn restore_focus_or_desktop(previous: isize) {
     // SAFETY: Read-only checks and one focus request; they have no effect on
     // a window that is gone, or when Windows refuses the request.
     unsafe {
-        let front = windows
-            .iter()
-            .map(|&raw| HWND(raw as *mut _))
-            .find(|&hwnd| {
-                IsWindowVisible(hwnd).as_bool()
-                    && !IsIconic(hwnd).as_bool()
-                    && !crate::tracker::is_cloaked(hwnd)
-            })
-            .unwrap_or_else(|| GetShellWindow());
-        if !front.is_invalid() {
-            bring_to_front(front);
+        let previous = HWND(previous as *mut _);
+        let usable = !previous.0.is_null()
+            && IsWindow(Some(previous)).as_bool()
+            && IsWindowVisible(previous).as_bool()
+            && !IsIconic(previous).as_bool()
+            && !crate::tracker::is_cloaked(previous)
+            && !crate::taskbar::is_taskbar(previous);
+        let target = choose_restore_target(previous, usable, GetShellWindow());
+        if !target.is_invalid() {
+            bring_to_front(target);
         }
     }
+}
+
+fn choose_restore_target(previous: HWND, usable: bool, desktop: HWND) -> HWND {
+    if usable { previous } else { desktop }
 }
 
 /// Whether the hidden-icons flyout was open when the mouse button went down
@@ -618,6 +623,22 @@ mod tests {
         },
         core::BOOL,
     };
+
+    #[test]
+    fn restore_target_keeps_a_usable_previous_window_or_falls_back_to_desktop() {
+        let previous = HWND(0x1234 as *mut _);
+        let desktop = HWND(0x5678 as *mut _);
+        assert_eq!(
+            choose_restore_target(previous, true, desktop),
+            previous,
+            "a still-open previous window keeps the focus"
+        );
+        assert_eq!(
+            choose_restore_target(previous, false, desktop),
+            desktop,
+            "a closed or minimized previous window must not make another app jump forward"
+        );
+    }
 
     struct Desktop {
         windows: Vec<HWND>,
