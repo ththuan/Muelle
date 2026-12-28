@@ -48,12 +48,20 @@ try {
     $lane = & $modeScript -EventName push @common -Policy release-signing -ProductionThumbprint $prodPin
     if ($lane.Mode -ne 'Production') { throw 'Production lane missing.' }
     Write-Host 'PASS: configured production tag uses production lane'
+    $lane = & $modeScript -EventName push -Version 0.1.29 -RefName v0.1.29-vi11
+    if ($lane.Mode -ne 'Variant' -or $lane.Version -ne '0.1.29' -or $lane.Policy -ne '') { throw 'Variant installer lane missing.' }
+    $lane = & $modeScript -EventName push -Version 0.1.17 -RefName v0.1.17-beta.1 -Organization configured -Project Muelle -TokenPresent $true -Policy release-signing -ProductionThumbprint $prodPin
+    if ($lane.Mode -ne 'Variant' -or $lane.Policy -ne '') { throw 'Variant must not use production signing.' }
+    Write-Host 'PASS: matching variant tags use the isolated installer lane'
     Assert-Rejected 'test policy on public release' { & $modeScript -EventName push @common -Policy test-signing } '*public release requires*'
     Assert-Rejected 'unknown policy on public release' { & $modeScript -EventName push @common -Policy typo } '*public release requires*'
     Assert-Rejected 'missing production pin' { & $modeScript -EventName push @common -Policy release-signing } '*production certificate thumbprint*'
     Assert-Rejected 'test certificate as production pin' { & $modeScript -EventName push @common -Policy release-signing -ProductionThumbprint $testPin } '*production certificate thumbprint*'
     Assert-Rejected 'test without configuration' { & $modeScript -EventName workflow_dispatch -Version 0.1.17 } '*Configure SIGNPATH*'
     Assert-Rejected 'tag mismatch' { & $modeScript -EventName push -Version 0.1.17 -RefName v0.1.16 } '*does not match*'
+    Assert-Rejected 'variant version mismatch' { & $modeScript -EventName push -Version 0.1.17 -RefName v0.1.16-vi11 } '*does not match*'
+    Assert-Rejected 'version prefix mismatch' { & $modeScript -EventName push -Version 0.1.17 -RefName v0.1.170-vi11 } '*does not match*'
+    Assert-Rejected 'malformed variant tag' { & $modeScript -EventName push -Version 0.1.17 -RefName v0.1.17- } '*does not match*'
     & $verifyScript -Mode Production -ProductionThumbprint $prodPin -Path $fixture -ReportDirectory $root
     $report = @(Get-Content (Join-Path $root 'signature-report.json') -Raw | ConvertFrom-Json)
     if ($report[0].sha256 -ne (Get-FileHash $fixture).Hash -or $report[0].status -ne 'Valid') { throw 'Verification report lost hash/status.' }
@@ -79,15 +87,28 @@ try {
     $state.missing = $true
     Assert-Rejected 'missing signer' { & $verifyScript -Mode Production -ProductionThumbprint $prodPin -Path $fixture } '*no Authenticode signature*'
     $workflow = Get-Content (Join-Path $PSScriptRoot '../.github/workflows/release.yml') -Raw
-    foreach ($name in @('Prepare release files', 'Create draft release')) {
-        if ($workflow -notmatch ("- name: " + [regex]::Escape($name) + "\r?\n        if: env.SIGNING_MODE != 'Test'")) {
-            throw "$name must exclude the test lane."
+    foreach ($name in @('Update Defender definitions for release analysis', 'Analyze the final release files with Microsoft Defender', 'Prepare release files', 'Create draft release')) {
+        if ($workflow -notmatch ("- name: " + [regex]::Escape($name) + "\r?\n        if: env.SIGNING_MODE == 'Production' \|\| env.SIGNING_MODE == 'Unsigned'")) {
+            throw "$name must only run for stable releases."
+        }
+    }
+    if ($workflow -notmatch "- name: Retain variant installer\r?\n        if: env.SIGNING_MODE == 'Variant'" -or
+        $workflow -notmatch "path: target/release/bundle/nsis/Muelle_\$\{\{ env.VERSION \}\}_x64-setup.exe" -or
+        $workflow -notmatch "TAURI_SIGNING_PRIVATE_KEY: .*env.SIGNING_MODE != 'Variant'" -or
+        $workflow -notmatch "TAURI_SIGNING_PRIVATE_KEY_PASSWORD: .*env.SIGNING_MODE != 'Variant'") {
+        throw 'Variants must retain an installer without updater signing credentials.'
+    }
+    foreach ($name in @('Collect the programs to sign', 'Upload the programs to sign', 'Sign the programs',
+        'Verify both signed programs', 'Rebuild the installer around the signed programs',
+        'Upload the installer to sign', 'Sign the installer', 'Verify and use the signed installer')) {
+        if ($workflow -notmatch ("- name: " + [regex]::Escape($name) + "\r?\n        if: env.SIGNING_MODE == 'Production' \|\| env.SIGNING_MODE == 'Test'")) {
+            throw "$name must only run for production or test signing."
         }
     }
     if ($workflow -notmatch "- name: Sign the final production installer for the updater\r?\n        if: env.SIGNING_MODE == 'Production'") {
         throw 'Test lane must never generate an updater signature.'
     }
-    Write-Host 'PASS: tests cannot prepare release files, updater signatures or draft releases'
+    Write-Host 'PASS: test and variant lanes cannot publish releases or use production signing'
     # A native verification call can wait on Windows UI or certificate services.
     # Bound every step containing one, independently of SignPath approval waits.
     foreach ($entry in @(
@@ -95,7 +116,7 @@ try {
         @{ Name = 'Rebuild the installer around the signed programs'; Minutes = 10 },
         @{ Name = 'Verify and use the signed installer'; Minutes = 5 }
     )) {
-        $block = "- name: " + [regex]::Escape($entry.Name) + "\r?\n        if: env.SIGNING_MODE != 'Unsigned'\r?\n        timeout-minutes: " + $entry.Minutes + "\r?\n"
+        $block = "- name: " + [regex]::Escape($entry.Name) + "\r?\n        if: env.SIGNING_MODE == 'Production' \|\| env.SIGNING_MODE == 'Test'\r?\n        timeout-minutes: " + $entry.Minutes + "\r?\n"
         if ($workflow -notmatch $block) { throw "$($entry.Name) must have a bounded timeout." }
     }
     Write-Host 'PASS: native verification steps have bounded timeouts'
