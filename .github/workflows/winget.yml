@@ -22,8 +22,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  eligibility:
+    runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.check.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: check
+        shell: pwsh
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REPOSITORY: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+        run: |
+          $eligible = ./scripts/Test-WingetReleaseEligibility.ps1 -EventName $env:EVENT_NAME -Repository $env:REPOSITORY -Tag $env:RELEASE_TAG -Prerelease ($env:PRERELEASE -eq 'true')
+          "publish=$($eligible.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+
   publish:
-    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    needs: eligibility
+    if: needs.eligibility.outputs.publish == 'true'
     runs-on: windows-latest
     timeout-minutes: 20
     defaults:
