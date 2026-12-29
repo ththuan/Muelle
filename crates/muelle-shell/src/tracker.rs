@@ -26,21 +26,22 @@ use windows::{
         UI::{
             Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow},
             WindowsAndMessaging::{
-                EnumWindows, GW_OWNER, GWL_EXSTYLE, GWL_STYLE, GetClassNameW, GetClientRect,
-                GetForegroundWindow, GetWindow, GetWindowLongW, GetWindowPlacement, GetWindowRect,
-                GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow,
-                IsWindowVisible, IsZoomed, PostMessageW, SC_CLOSE, SM_CXPADDEDBORDER,
-                SM_CXSIZEFRAME, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER,
-                SWP_NOSIZE, SetWindowPos, WINDOWPLACEMENT, WM_SYSCOMMAND, WPF_RESTORETOMAXIMIZED,
-                WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_MAXIMIZE,
-                WS_THICKFRAME,
+                EnumWindows, FindWindowExW, GW_OWNER, GWL_EXSTYLE, GWL_STYLE, GetClassNameW,
+                GetClientRect, GetForegroundWindow, GetWindow, GetWindowLongW, GetWindowPlacement,
+                GetWindowRect, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId,
+                IsIconic, IsWindow, IsWindowVisible, IsZoomed, PostMessageW, SC_CLOSE,
+                SM_CXPADDEDBORDER, SM_CXSIZEFRAME, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE,
+                SWP_NOOWNERZORDER, SWP_NOSIZE, SetWindowPos, WINDOWPLACEMENT, WM_SYSCOMMAND,
+                WPF_RESTORETOMAXIMIZED, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+                WS_EX_TOPMOST, WS_MAXIMIZE, WS_THICKFRAME,
             },
         },
     },
-    core::{BOOL, PWSTR},
+    core::{BOOL, PWSTR, w},
 };
 
 pub(crate) const APPS_FOLDER: &str = "shell:AppsFolder\\";
+const CORE_WINDOW_CLASS: &str = "Windows.UI.Core.CoreWindow";
 const FRAME_HOST_CLASS: &str = "ApplicationFrameWindow";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -751,6 +752,33 @@ fn workspace_cloak_allowed(cloaked: u32, show_other_workspaces: bool) -> bool {
     cloaked == 0 || (show_other_workspaces && cloaked == DWM_CLOAKED_SHELL)
 }
 
+/// Whether `hwnd` is a top-level `ApplicationFrameWindow` currently hosting a
+/// live UWP `CoreWindow` child. When Windows closes, suspends, or prelaunches
+/// a UWP/Store app (Settings, Calculator, Store, Photos, etc.), it detaches or
+/// hides the `CoreWindow` while leaving both the empty frame and the detached
+/// `CoreWindow` cloaked with `DWM_CLOAKED_SHELL`.
+fn has_hosted_core_window(hwnd: HWND) -> bool {
+    // SAFETY: Read-only child lookup and visibility query; destroyed handles fail harmlessly.
+    unsafe {
+        FindWindowExW(Some(hwnd), None, w!("Windows.UI.Core.CoreWindow"), None)
+            .is_ok_and(|child| !child.is_invalid() && IsWindowVisible(child).as_bool())
+    }
+}
+
+fn is_shell_ghost_window(class: &str, cloaked: u32, has_core_child: bool) -> bool {
+    // On desktop Windows, live UWP apps are always hosted inside an
+    // ApplicationFrameWindow. A top-level CoreWindow is either a Windows shell
+    // overlay host (Start, Search, TextInputHost, LockApp, Widgets) or a
+    // detached/closed UWP app surface.
+    if class == CORE_WINDOW_CLASS {
+        return true;
+    }
+    // A cloaked ApplicationFrameWindow without a visible hosted CoreWindow is a
+    // closed, suspended, or prelaunched UWP app rather than a live window on
+    // another virtual desktop or tiling-WM workspace.
+    class == FRAME_HOST_CLASS && cloaked != 0 && !has_core_child
+}
+
 /// The desktop itself, with its icons on the wallpaper. Unlike
 /// [`is_desktop`], not the hidden taskbar, which takes the focus while its
 /// notification area flyout is open.
@@ -789,12 +817,19 @@ fn is_app_window(hwnd: HWND, show_other_workspaces: bool) -> bool {
         if (owned || has(WS_EX_NOACTIVATE)) && !has(WS_EX_APPWINDOW) {
             return false;
         }
-        if !workspace_cloak_allowed(cloak_state(hwnd), show_other_workspaces) {
+        let cloaked = cloak_state(hwnd);
+        if !workspace_cloak_allowed(cloaked, show_other_workspaces) {
             return false;
         }
         let mut pid = 0u32;
         GetWindowThreadProcessId(hwnd, Some(&mut pid));
-        pid != GetCurrentProcessId()
+        if pid == GetCurrentProcessId() {
+            return false;
+        }
+        let class = class_name(hwnd);
+        let has_core_child =
+            class == FRAME_HOST_CLASS && cloaked != 0 && has_hosted_core_window(hwnd);
+        !is_shell_ghost_window(&class, cloaked, has_core_child)
     }
 }
 
@@ -1004,6 +1039,46 @@ mod tests {
             assert!(!workspace_cloak_allowed(flags, false), "flags={flags}");
             assert!(!workspace_cloak_allowed(flags, true), "flags={flags}");
         }
+    }
+
+    #[test]
+    fn suspended_store_app_frames_and_detached_core_windows_are_not_open_apps() {
+        // Live UWP apps are hosted inside an ApplicationFrameWindow. Windows
+        // keeps empty frames and detached CoreWindows cloaked with SHELL after
+        // closing, suspending, or prelaunching a Store app; showing other
+        // workspaces must not surface them as running apps.
+        assert!(is_shell_ghost_window(CORE_WINDOW_CLASS, 0, false));
+        assert!(is_shell_ghost_window(
+            CORE_WINDOW_CLASS,
+            DWM_CLOAKED_SHELL,
+            false
+        ));
+        assert!(is_shell_ghost_window(
+            CORE_WINDOW_CLASS,
+            DWM_CLOAKED_SHELL,
+            true
+        ));
+
+        assert!(is_shell_ghost_window(
+            FRAME_HOST_CLASS,
+            DWM_CLOAKED_SHELL,
+            false
+        ));
+        assert!(!is_shell_ghost_window(
+            FRAME_HOST_CLASS,
+            DWM_CLOAKED_SHELL,
+            true
+        ));
+        assert!(!is_shell_ghost_window(FRAME_HOST_CLASS, 0, false));
+        assert!(!is_shell_ghost_window(FRAME_HOST_CLASS, 0, true));
+
+        // Ordinary desktop-app windows on other workspaces stay visible.
+        assert!(!is_shell_ghost_window("CabinetWClass", 0, false));
+        assert!(!is_shell_ghost_window(
+            "CabinetWClass",
+            DWM_CLOAKED_SHELL,
+            false
+        ));
     }
 
     #[test]
