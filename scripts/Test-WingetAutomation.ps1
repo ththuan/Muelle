@@ -3,6 +3,7 @@
 $ErrorActionPreference = 'Stop'
 $prepare = Join-Path $PSScriptRoot 'New-WingetManifest.ps1'
 $submit = Join-Path $PSScriptRoot 'Submit-WingetManifest.ps1'
+$eligibility = Join-Path $PSScriptRoot 'Test-WingetReleaseEligibility.ps1'
 $root = Join-Path ([IO.Path]::GetTempPath()) "muelle-winget-test-$([guid]::NewGuid())"
 $bytes = [Text.Encoding]::UTF8.GetBytes('Muelle installer fixture')
 $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes))
@@ -72,11 +73,24 @@ function Assert-Rejected([string]$Name, [scriptblock]$Action, [string]$Message) 
 try {
     $env:WINGET_CREATE_GITHUB_TOKEN = ''
     $env:GITHUB_STEP_SUMMARY = ''
-    foreach ($file in @($prepare, $submit)) {
+    foreach ($file in @($prepare, $submit, $eligibility)) {
         $tokens = $null; $errors = $null
         $null = [Management.Automation.Language.Parser]::ParseFile($file, [ref]$tokens, [ref]$errors)
         if ($errors) { throw ($errors | Out-String) }
     }
+    foreach ($case in @(
+        @{ Event = 'release'; Repo = 'crafter-station/Muelle'; Tag = 'v0.1.29'; Prerelease = $false; Expected = $true }
+        @{ Event = 'release'; Repo = 'crafter-station/Muelle'; Tag = 'v0.1.29-vi12'; Prerelease = $false; Expected = $false }
+        @{ Event = 'release'; Repo = 'crafter-station/Muelle'; Tag = 'v01.1.29'; Prerelease = $false; Expected = $false }
+        @{ Event = 'release'; Repo = 'crafter-station/Muelle'; Tag = 'v0.1.29'; Prerelease = $true; Expected = $false }
+        @{ Event = 'release'; Repo = 'ththuan/Muelle'; Tag = 'v0.1.29'; Prerelease = $false; Expected = $false }
+        @{ Event = 'workflow_dispatch'; Repo = 'ththuan/Muelle'; Tag = ''; Prerelease = $false; Expected = $true }
+        @{ Event = 'push'; Repo = 'crafter-station/Muelle'; Tag = 'v0.1.29'; Prerelease = $false; Expected = $false }
+    )) {
+        $actual = & $eligibility -EventName $case.Event -Repository $case.Repo -Tag $case.Tag -Prerelease $case.Prerelease
+        if ($actual -ne $case.Expected) { throw "Unexpected WinGet eligibility: $($case | Out-String)" }
+    }
+    Write-Host 'PASS: automatic publishing requires an upstream stable release; manual dispatch remains available'
     $manifest = & $prepare -Tag v0.1.16 -OutputRoot $root
     if ($manifest.Version -ne '0.1.16' -or $manifest.Sha256 -ne $hash -or
         @(Get-ChildItem -LiteralPath $manifest.Directory -Filter '*.yaml').Count -ne 4) {
